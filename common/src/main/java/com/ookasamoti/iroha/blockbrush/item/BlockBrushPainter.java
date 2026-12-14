@@ -62,7 +62,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -74,9 +76,13 @@ public final class BlockBrushPainter {
 	 * A block shape that may only be swapped for a block of the same shape (stairs for stairs, slab for slab, ...),
 	 * with the id suffixes blocks of that shape usually have.
 	 */
-	private record Shape(Class<? extends Block> type, List<String> suffixes) {
+	private record Shape(List<Class<? extends Block>> types, List<String> suffixes) {
 		Shape(final Class<? extends Block> type, final String... suffixes) {
-			this(type, List.of(suffixes));
+			this(List.of(type), List.of(suffixes));
+		}
+
+		boolean matches(final Block block) {
+			return this.types.stream().anyMatch(type -> type.isInstance(block));
 		}
 	}
 
@@ -95,8 +101,8 @@ public final class BlockBrushPainter {
 		new Shape(ButtonBlock.class, "button"),
 		// Glass panes and metal bars (iron_bars, copper_bars) share a class
 		new Shape(IronBarsBlock.class, "pane", "bars"),
-		new Shape(CarpetBlock.class, "carpet"),
-		new Shape(MossyCarpetBlock.class, "carpet"),
+		// The pale moss carpet is a carpet of a class of its own, of the same height when it has no sides
+		new Shape(List.of(CarpetBlock.class, MossyCarpetBlock.class), List.of("carpet")),
 		// Shelves are not in vanilla's block families, so they are found by name only (oak_planks -> oak_shelf)
 		new Shape(ShelfBlock.class, "shelf"),
 		new Shape(StandingSignBlock.class, "sign"),
@@ -111,6 +117,11 @@ public final class BlockBrushPainter {
 		new Shape(WaterloggedTransparentBlock.class, "grate"),
 		new Shape(LightningRodBlock.class, "lightning_rod")
 	);
+
+	/**
+	 * A full block one pixel lower, like a dirt path or farmland.
+	 */
+	private static final VoxelShape ONE_PIXEL_LOWER = Block.box(0.0, 0.0, 0.0, 16.0, 15.0, 16.0);
 
 	/**
 	 * Id suffixes of base blocks that their variants drop (oak_planks -> oak_stairs, white_wool -> white_carpet).
@@ -380,11 +391,32 @@ public final class BlockBrushPainter {
 			replacement = copyProperty(target, property, replacement);
 		}
 
-		return replacement;
+		// Only ever swap a block for one of the same shape: a flower pot never paints over a full block, nor the
+		// other way around, when no variant of that shape was found
+		return hasSameShape(target, replacement) ? replacement : null;
+	}
+
+	/**
+	 * Whether the two states have the same outline, the shape the crosshair outlines, apart from what their
+	 * neighbours add (the outline is taken without a world around). Full blocks and blocks one pixel lower (a dirt
+	 * path, farmland) count as the same shape.
+	 */
+	private static boolean hasSameShape(final BlockState a, final BlockState b) {
+		VoxelShape shapeA = a.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+		VoxelShape shapeB = b.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+		return isSame(shapeA, shapeB) || isNearlyFull(shapeA) && isNearlyFull(shapeB);
+	}
+
+	private static boolean isNearlyFull(final VoxelShape shape) {
+		return isSame(shape, Shapes.block()) || isSame(shape, ONE_PIXEL_LOWER);
+	}
+
+	private static boolean isSame(final VoxelShape a, final VoxelShape b) {
+		return !Shapes.joinIsNotEmpty(a, b, BooleanOp.NOT_SAME);
 	}
 
 	private static @Nullable Shape variantShape(final Block block) {
-		return SHAPE_OF.computeIfAbsent(block, key -> SHAPES.stream().filter(shape -> shape.type().isInstance(key)).findFirst()).orElse(null);
+		return SHAPE_OF.computeIfAbsent(block, key -> SHAPES.stream().filter(shape -> shape.matches(key)).findFirst()).orElse(null);
 	}
 
 	/**
