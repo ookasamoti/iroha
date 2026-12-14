@@ -56,8 +56,14 @@ public record BrushPalette(ItemContainerContents contents, int selected) {
 		return items;
 	}
 
+	/**
+	 * Returns a copy of the selected entry. Only the slots up to the selected one are copied: this is asked every
+	 * frame to draw the tool in the hotbar and in the hand.
+	 */
 	public ItemStack selectedItem() {
-		return this.items().get(this.selected);
+		NonNullList<ItemStack> items = NonNullList.withSize(this.selected + 1, ItemStack.EMPTY);
+		this.contents.copyInto(items);
+		return items.get(this.selected);
 	}
 
 	public @Nullable Block selectedBlock() {

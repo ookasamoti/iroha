@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -134,6 +135,20 @@ public final class BlockBrushPainter {
 		bases.put(Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE, Blocks.GOLD_BLOCK);
 		return bases;
 	});
+
+	/**
+	 * {@link #EXTRA_BASES} the other way around: each base with its variants.
+	 */
+	private static final Supplier<Map<Block, List<Block>>> EXTRA_VARIANTS = Suppliers.memoize(() -> {
+		Map<Block, List<Block>> variants = new HashMap<>();
+		EXTRA_BASES.get().forEach((variant, base) -> variants.computeIfAbsent(base, key -> new ArrayList<>()).add(variant));
+		return variants;
+	});
+
+	/**
+	 * The shape of each block asked about so far (empty for blocks of no shape), as painting asks again and again.
+	 */
+	private static final Map<Block, Optional<Shape>> SHAPE_OF = new ConcurrentHashMap<>();
 
 	/**
 	 * Shaped variants of vanilla block families and {@link #EXTRA_BASES} mapped to their base block
@@ -369,13 +384,7 @@ public final class BlockBrushPainter {
 	}
 
 	private static @Nullable Shape variantShape(final Block block) {
-		for (Shape shape : SHAPES) {
-			if (shape.type().isInstance(block)) {
-				return shape;
-			}
-		}
-
-		return null;
+		return SHAPE_OF.computeIfAbsent(block, key -> SHAPES.stream().filter(shape -> shape.type().isInstance(key)).findFirst()).orElse(null);
 	}
 
 	/**
@@ -383,9 +392,9 @@ public final class BlockBrushPainter {
 	 * first, falling back to id naming conventions for blocks without a family (mostly modded ones).
 	 */
 	private static @Nullable Block findVariant(final Block base, final Shape shape) {
-		for (Map.Entry<Block, Block> extra : EXTRA_BASES.get().entrySet()) {
-			if (extra.getValue() == base && variantShape(extra.getKey()) == shape) {
-				return extra.getKey();
+		for (Block variant : EXTRA_VARIANTS.get().getOrDefault(base, List.of())) {
+			if (variantShape(variant) == shape) {
+				return variant;
 			}
 		}
 

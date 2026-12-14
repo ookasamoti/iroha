@@ -67,6 +67,10 @@ public class BlockStateItemModel implements ItemModel {
 	 * Models are baked again on every resource reload, which also drops this cache.
 	 */
 	private final Map<BlockState, Baked> byState = new HashMap<>();
+	/**
+	 * The transformation raised by each hand offset in use, so drawing in the hand allocates nothing per frame.
+	 */
+	private final Map<Float, Matrix4fc> heldTransformations = new HashMap<>();
 
 	private BlockStateItemModel(final ItemTransforms transforms, final boolean usesBlockLight, final Matrix4fc transformation) {
 		this.transforms = transforms;
@@ -92,8 +96,8 @@ public class BlockStateItemModel implements ItemModel {
 			// block_state component; this copy is only drawn, never placed.
 			ItemStack plain = item.copy();
 			plain.set(DataComponents.ITEM_MODEL, item.getItem().components().get(DataComponents.ITEM_MODEL));
-			if (state != null) {
-				plain.set(DataComponents.BLOCK_STATE, stateProperties(state));
+			if (baked != null) {
+				plain.set(DataComponents.BLOCK_STATE, baked.stateProperties());
 			}
 
 			resolver.appendItemLayers(output, plain, displayContext, level, owner, seed);
@@ -103,7 +107,7 @@ public class BlockStateItemModel implements ItemModel {
 		output.appendModelIdentityElement(this);
 		output.appendModelIdentityElement(state);
 		Matrix4fc transform = isHeld(displayContext) && baked.handOffset() != 0.0F
-			? new Matrix4f(this.transformation).translate(0.0F, baked.handOffset(), 0.0F)
+			? this.heldTransformations.computeIfAbsent(baked.handOffset(), offset -> new Matrix4f(this.transformation).translate(0.0F, offset, 0.0F))
 			: this.transformation;
 		if (!baked.quads().isEmpty()) {
 			ItemStackRenderState.LayerRenderState layer = this.newLayer(output, baked, displayContext, transform);
@@ -187,8 +191,8 @@ public class BlockStateItemModel implements ItemModel {
 
 		List<BakedQuad> allQuads = List.copyOf(all);
 		return new Baked(
-			model, ItemQuads.split(plain), new ShadedQuads(List.copyOf(shaded), tints),
-			Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads)), tints, handOffset(allQuads)
+			model, ItemQuads.split(plain), ShadedQuads.of(shaded, tints),
+			Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads)), tints, handOffset(allQuads), stateProperties(state)
 		);
 	}
 
@@ -234,8 +238,12 @@ public class BlockStateItemModel implements ItemModel {
 
 	/**
 	 * @param handOffset how far the model is raised while held (see {@link #handOffset})
+	 * @param stateProperties the state as a block_state component, for entries drawn as their item
 	 */
-	private record Baked(BlockStateModel model, ItemQuads quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset) {
+	private record Baked(
+		BlockStateModel model, ItemQuads quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset,
+		BlockItemStateProperties stateProperties
+	) {
 		boolean isEmpty() {
 			return this.quads.isEmpty() && this.shaded.quads().isEmpty();
 		}
@@ -243,9 +251,24 @@ public class BlockStateItemModel implements ItemModel {
 
 	/**
 	 * Faces lit by another direction than their own (see {@link #shadeDirection}), such as the crossed planes of a
-	 * potted plant, which the block renderer lights as if they faced up.
+	 * potted plant, which the block renderer lights as if they faced up. Grouped by render type, each with the
+	 * direction it is lit as and its tint, all worked out once when the state is first drawn.
 	 */
-	private record ShadedQuads(List<BakedQuad> quads, int[] tints) {
+	private record ShadedQuads(List<BakedQuad> quads, Map<RenderType, List<ShadedQuad>> byRenderType) {
+		static ShadedQuads of(final List<BakedQuad> quads, final int[] tints) {
+			Map<RenderType, List<ShadedQuad>> byRenderType = new LinkedHashMap<>();
+			for (BakedQuad quad : quads) {
+				BakedQuad.MaterialInfo material = quad.materialInfo();
+				int color = material.isTinted() && material.tintIndex() < tints.length ? tints[material.tintIndex()] : -1;
+				byRenderType.computeIfAbsent(material.itemRenderType(), type -> new ArrayList<>())
+					.add(new ShadedQuad(quad, shadeDirection(quad).getUnitVec3f(), color));
+			}
+
+			return new ShadedQuads(List.copyOf(quads), byRenderType);
+		}
+	}
+
+	private record ShadedQuad(BakedQuad quad, Vector3fc normal, int color) {
 	}
 
 	/**
@@ -269,21 +292,17 @@ public class BlockStateItemModel implements ItemModel {
 				return;
 			}
 
-			Map<RenderType, List<BakedQuad>> byRenderType = new LinkedHashMap<>();
-			for (BakedQuad quad : argument.quads()) {
-				byRenderType.computeIfAbsent(quad.materialInfo().itemRenderType(), type -> new ArrayList<>()).add(quad);
-			}
-
-			byRenderType.forEach((renderType, quads) -> submitNodeCollector.submitCustomGeometry(poseStack, renderType, (pose, buffer) -> {
-				for (BakedQuad quad : quads) {
-					BakedQuad.MaterialInfo material = quad.materialInfo();
-					int color = material.isTinted() && material.tintIndex() < argument.tints().length ? argument.tints()[material.tintIndex()] : -1;
-					Vector3f normal = pose.transformNormal(shadeDirection(quad).getUnitVec3f(), new Vector3f());
+			argument.byRenderType().forEach((renderType, quads) -> submitNodeCollector.submitCustomGeometry(poseStack, renderType, (pose, buffer) -> {
+				Vector3f normal = new Vector3f();
+				Vector3f position = new Vector3f();
+				for (ShadedQuad shaded : quads) {
+					BakedQuad quad = shaded.quad();
+					pose.transformNormal(shaded.normal(), normal);
 					for (int vertex = 0; vertex < 4; vertex++) {
-						Vector3f position = pose.pose().transformPosition(quad.position(vertex), new Vector3f());
+						pose.pose().transformPosition(quad.position(vertex), position);
 						long uv = quad.packedUV(vertex);
 						buffer.addVertex(
-							position.x(), position.y(), position.z(), color, UVPair.unpackU(uv), UVPair.unpackV(uv),
+							position.x(), position.y(), position.z(), shaded.color(), UVPair.unpackU(uv), UVPair.unpackV(uv),
 							overlayCoords, lightCoords, normal.x(), normal.y(), normal.z()
 						);
 					}

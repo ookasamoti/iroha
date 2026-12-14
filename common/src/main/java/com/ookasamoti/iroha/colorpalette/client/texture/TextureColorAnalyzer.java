@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,25 @@ public final class TextureColorAnalyzer {
 	}
 
 	/**
+	 * analyzeの結果。uniform: 6面すべてに面があり、すべて同じテクスチャか（全面同一テクスチャのみのフィルタに使う）。
+	 */
+	public record Analysis(List<TextureEntry> textures, boolean uniform) {
+	}
+
+	/**
+	 * テクスチャ(スプライト名) -> tint適用前の平均色。同じテクスチャは多くのブロックで使い回されるため
+	 * （原木の上面と木、各色の羊毛とカーペットなど）、1回のパレット生成の間は計算結果を共有する。
+	 * アニメーションテクスチャは.mcmetaの読み込みも伴うので効果が大きい。
+	 */
+	public static final class ColorCache {
+		private final Map<Identifier, Integer> rawColors = new HashMap<>();
+
+		int rawColor(TextureAtlasSprite sprite) {
+			return this.rawColors.computeIfAbsent(sprite.contents().name(), name -> averageColor(sprite));
+		}
+	}
+
+	/**
 	 * 対象BlockStateの6面で使用されているテクスチャを収集する（面 -> テクスチャ）。結果はFACE_PRIORITYの順に並ぶ。
 	 */
 	public static Map<Direction, FaceTexture> collectFaceTextures(BlockState state) {
@@ -85,7 +105,7 @@ public final class TextureColorAnalyzer {
 	 * 6面のテクスチャをテクスチャ単位でグルーピングし、それぞれの平均色(ARGB, 不透明)を計算する。
 	 * 全面が同一テクスチャの場合は要素数1になる。
 	 */
-	public static List<TextureEntry> analyze(BlockState state) {
+	public static Analysis analyze(BlockState state, ColorCache cache) {
 		Map<Direction, FaceTexture> faces = collectFaceTextures(state);
 
 		// テクスチャ単位の最終色（tint適用済み）を先に計算する。
@@ -94,7 +114,7 @@ public final class TextureColorAnalyzer {
 		for (Map.Entry<Direction, FaceTexture> entry : faces.entrySet()) {
 			FaceTexture face = entry.getValue();
 			colorByTexture.computeIfAbsent(face.textureId(), id -> {
-				int rawColor = averageColor(face.sprite());
+				int rawColor = cache.rawColor(face.sprite());
 				return face.tintIndex() >= 0 ? applyTint(state, face.tintIndex(), rawColor) : rawColor;
 			});
 			representativeDirection.putIfAbsent(face.textureId(), entry.getKey());
@@ -120,15 +140,10 @@ public final class TextureColorAnalyzer {
 			Direction direction = representativeDirection.get(entry.getKey());
 			entries.add(new TextureEntry(entry.getKey(), entry.getValue(), direction, multiFace, overallAverageArgb));
 		}
-		return entries;
-	}
 
-	/**
-	 * 6面すべてが同じテクスチャか。analyze(state)の結果を受け取り、テクスチャが1種類であることに加えて
-	 * 6面すべてに面があることを確かめる（面が欠けたモデルは「全面同じ」とはみなさない）。
-	 */
-	public static boolean isUniform(BlockState state, List<TextureEntry> textures) {
-		return textures.size() == 1 && collectFaceTextures(state).size() == Direction.values().length;
+		// 全面同一：テクスチャが1種類であることに加えて、6面すべてに面がある（面が欠けたモデルは「全面同じ」とはみなさない）
+		boolean uniform = entries.size() == 1 && faces.size() == Direction.values().length;
+		return new Analysis(entries, uniform);
 	}
 
 	private static int applyTint(BlockState state, int tintIndex, int rawColor) {

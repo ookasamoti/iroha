@@ -26,18 +26,19 @@ public final class ClientPaletteGenerator {
 
 	public static void generate(BlockPos origin, PaletteFilter filter, PaletteSettings settings) {
 		List<PaletteColorEntry> entries = new ArrayList<>();
+		TextureColorAnalyzer.ColorCache cache = new TextureColorAnalyzer.ColorCache();
 
 		for (Block block : BlockEligibility.collectEligibleBlocks(filter)) {
 			BlockState state = block.defaultBlockState();
 			Identifier blockId = BuiltInRegistries.BLOCK.getKey(block);
 
-			List<TextureColorAnalyzer.TextureEntry> textures = TextureColorAnalyzer.analyze(state);
+			TextureColorAnalyzer.Analysis analysis = TextureColorAnalyzer.analyze(state, cache);
 			// 全面同一テクスチャのみ：テクスチャが1種類で、6面すべてに面がある（モデルの面が欠けていない）ブロックだけ残す
-			if (filter.uniformTextureOnly() && !TextureColorAnalyzer.isUniform(state, textures)) {
+			if (filter.uniformTextureOnly() && !analysis.uniform()) {
 				continue;
 			}
 
-			for (TextureColorAnalyzer.TextureEntry textureEntry : textures) {
+			for (TextureColorAnalyzer.TextureEntry textureEntry : analysis.textures()) {
 				entries.add(new PaletteColorEntry(
 						blockId, textureEntry.textureId(), textureEntry.argb(),
 						textureEntry.direction(), textureEntry.multiFace(), textureEntry.overallAverageArgb()
