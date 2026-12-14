@@ -1,4 +1,4 @@
-package com.ookasamoti.iroha.kasuri.item;
+package com.ookasamoti.iroha.blockbrush.item;
 
 import net.minecraft.world.item.Item;
 

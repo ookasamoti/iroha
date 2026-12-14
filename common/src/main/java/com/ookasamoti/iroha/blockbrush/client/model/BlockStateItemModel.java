@@ -1,4 +1,4 @@
-package com.ookasamoti.iroha.kasuri.client.model;
+package com.ookasamoti.iroha.blockbrush.client.model;
 
 import com.mojang.serialization.MapCodec;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
@@ -48,7 +48,7 @@ import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Item model type {@code kasuri:block_state}: draws the block state remembered by a Block Box palette entry with its
+ * Item model type {@code iroha:block_state}: draws the block state remembered by a Block Box palette entry with its
  * block model, held like a block item, so a potted plant or an unlit campfire looks like what will be placed.
  * In the hand the model is raised so its vertical middle sits at the block's middle: low blocks such as candles and
  * campfires would otherwise sit at the bottom of the held cube, mostly below the screen in first person.

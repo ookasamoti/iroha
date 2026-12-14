@@ -1,10 +1,10 @@
 package com.ookasamoti.iroha.neoforge;
 
 import com.ookasamoti.iroha.Iroha;
-import com.ookasamoti.iroha.kasuri.client.BlockBrushClient;
-import com.ookasamoti.iroha.kasuri.client.model.BlockStateItemModel;
-import com.ookasamoti.iroha.kasuri.client.model.SelectedEntryItemModel;
-import com.ookasamoti.iroha.kasuri.client.screen.BrushPaletteScreen;
+import com.ookasamoti.iroha.blockbrush.client.BlockBrushClient;
+import com.ookasamoti.iroha.blockbrush.client.model.BlockStateItemModel;
+import com.ookasamoti.iroha.blockbrush.client.model.SelectedEntryItemModel;
+import com.ookasamoti.iroha.blockbrush.client.screen.BrushPaletteScreen;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;

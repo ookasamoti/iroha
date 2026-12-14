@@ -1,13 +1,13 @@
-package com.ookasamoti.iroha.kasuri.client;
+package com.ookasamoti.iroha.blockbrush.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.ookasamoti.iroha.Iroha;
-import com.ookasamoti.iroha.kasuri.item.BlockBoxItem;
-import com.ookasamoti.iroha.kasuri.item.BlockBrushItem;
-import com.ookasamoti.iroha.kasuri.item.PaletteToolItem;
-import com.ookasamoti.iroha.kasuri.network.BoxPlacePayload;
-import com.ookasamoti.iroha.kasuri.network.BrushPaintPayload;
-import com.ookasamoti.iroha.kasuri.network.BrushPalettePayloads;
+import com.ookasamoti.iroha.blockbrush.item.BlockBoxItem;
+import com.ookasamoti.iroha.blockbrush.item.BlockBrushItem;
+import com.ookasamoti.iroha.blockbrush.item.PaletteToolItem;
+import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
+import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
+import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
 import com.ookasamoti.iroha.platform.Services;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;

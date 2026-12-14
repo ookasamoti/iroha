@@ -1,4 +1,4 @@
-package com.ookasamoti.iroha.kasuri.network;
+package com.ookasamoti.iroha.blockbrush.network;
 
 import com.ookasamoti.iroha.Iroha;
 import net.minecraft.core.BlockPos;

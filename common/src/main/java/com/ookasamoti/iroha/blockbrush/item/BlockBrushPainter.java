@@ -1,4 +1,4 @@
-package com.ookasamoti.iroha.kasuri.item;
+package com.ookasamoti.iroha.blockbrush.item;
 
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import com.google.common.base.Suppliers;
@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
-import com.ookasamoti.iroha.kasuri.menu.BrushPaletteMenu;
+import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import com.ookasamoti.iroha.mixin.BlockDisplayAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;

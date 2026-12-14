@@ -1,7 +1,7 @@
 package com.ookasamoti.iroha.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import com.ookasamoti.iroha.kasuri.client.BlockBrushClient;
+import com.ookasamoti.iroha.blockbrush.client.BlockBrushClient;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.world.entity.player.Inventory;
 import org.spongepowered.asm.mixin.Mixin;

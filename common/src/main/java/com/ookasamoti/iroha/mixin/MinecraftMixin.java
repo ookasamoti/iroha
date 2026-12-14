@@ -1,6 +1,6 @@
 package com.ookasamoti.iroha.mixin;
 
-import com.ookasamoti.iroha.kasuri.client.BlockBrushClient;
+import com.ookasamoti.iroha.blockbrush.client.BlockBrushClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import org.jspecify.annotations.Nullable;

@@ -1,8 +1,8 @@
 package com.ookasamoti.iroha.registry;
 
 import com.ookasamoti.iroha.Iroha;
-import com.ookasamoti.iroha.kasuri.item.BlockBoxItem;
-import com.ookasamoti.iroha.kasuri.item.BlockBrushItem;
+import com.ookasamoti.iroha.blockbrush.item.BlockBoxItem;
+import com.ookasamoti.iroha.blockbrush.item.BlockBrushItem;
 import java.util.function.Function;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;

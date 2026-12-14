@@ -1,6 +1,6 @@
-package com.ookasamoti.iroha.kasuri.menu;
+package com.ookasamoti.iroha.blockbrush.menu;
 
-import com.ookasamoti.iroha.kasuri.item.BrushPalette;
+import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import java.util.ArrayList;

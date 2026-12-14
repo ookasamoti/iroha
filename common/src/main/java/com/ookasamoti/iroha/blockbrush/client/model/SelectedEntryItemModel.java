@@ -1,8 +1,8 @@
-package com.ookasamoti.iroha.kasuri.client.model;
+package com.ookasamoti.iroha.blockbrush.client.model;
 
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.ookasamoti.iroha.kasuri.item.BrushPalette;
+import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;

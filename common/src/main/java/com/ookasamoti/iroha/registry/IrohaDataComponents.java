@@ -1,7 +1,7 @@
 package com.ookasamoti.iroha.registry;
 
 import com.ookasamoti.iroha.Iroha;
-import com.ookasamoti.iroha.kasuri.item.BrushPalette;
+import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;

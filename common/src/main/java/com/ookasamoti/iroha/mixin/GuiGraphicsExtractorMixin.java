@@ -1,7 +1,7 @@
 package com.ookasamoti.iroha.mixin;
 
-import com.ookasamoti.iroha.kasuri.item.BrushPalette;
-import com.ookasamoti.iroha.kasuri.item.PaletteToolItem;
+import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
+import com.ookasamoti.iroha.blockbrush.item.PaletteToolItem;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;

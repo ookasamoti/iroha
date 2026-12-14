@@ -1,7 +1,7 @@
 package com.ookasamoti.iroha;
 
 import com.ookasamoti.iroha.colorpalette.network.ColorPaletteNetworking;
-import com.ookasamoti.iroha.kasuri.item.BlockBrushPainter;
+import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import com.ookasamoti.iroha.registry.IrohaItems;
 import java.util.List;
 import net.minecraft.resources.Identifier;

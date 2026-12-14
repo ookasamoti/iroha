@@ -1,6 +1,6 @@
 package com.ookasamoti.iroha.mixin;
 
-import com.ookasamoti.iroha.kasuri.item.BlockBoxPlacer;
+import com.ookasamoti.iroha.blockbrush.item.BlockBoxPlacer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;

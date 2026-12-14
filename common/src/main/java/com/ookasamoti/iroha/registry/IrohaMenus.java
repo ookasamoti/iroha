@@ -1,7 +1,7 @@
 package com.ookasamoti.iroha.registry;
 
 import com.ookasamoti.iroha.Iroha;
-import com.ookasamoti.iroha.kasuri.menu.BrushPaletteMenu;
+import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;

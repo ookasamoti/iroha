@@ -1,7 +1,7 @@
-package com.ookasamoti.iroha.kasuri.client.screen;
+package com.ookasamoti.iroha.blockbrush.client.screen;
 
-import com.ookasamoti.iroha.kasuri.item.BrushPalette;
-import com.ookasamoti.iroha.kasuri.menu.BrushPaletteMenu;
+import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
+import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
