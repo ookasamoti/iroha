@@ -40,6 +40,8 @@
   "iroha.block_painter.block": "Block",
   "iroha.block_painter.weight": "Weight",
   "iroha.block_painter.noise": "Noise",
+  "iroha.block_painter.blend": "Blend",
+  "iroha.block_painter.blend.tooltip": "ON: merge with a gradient already there. The new gradient starts from the selected row as usual, but blocks already in a band nearer the start stay as they are.\nOFF: paint a new gradient over whatever is there.",
   "iroha.block_painter.base": "Base",
   "iroha.block_painter.cluster": "Cluster",
   "iroha.block_painter.cluster_size": "Cluster Size",

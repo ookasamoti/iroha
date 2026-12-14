@@ -19,16 +19,19 @@ public final class PainterPath {
 	 * Returns every block whose center lies within {@code radius} + 0.5 of the path, with its distance to the path.
 	 */
 	public static Map<BlockPos, Double> distances(final List<BlockPos> path, final int radius) {
-		List<Vec3> points = thin(path, radius);
+		List<Integer> kept = thin(path, radius);
 		double reach = radius + 0.5;
 		Map<BlockPos, Double> distances = new HashMap<>();
-		for (int i = 0; i < points.size(); i++) {
-			Vec3 a = points.get(i);
-			Vec3 b = points.get(Math.min(i + 1, points.size() - 1));
+		for (int i = 0; i < kept.size(); i++) {
+			int next = kept.get(Math.min(i + 1, kept.size() - 1));
+			Vec3 a = Vec3.atCenterOf(path.get(kept.get(i)));
+			Vec3 b = Vec3.atCenterOf(path.get(next));
 			BlockPos min = BlockPos.containing(Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.min(a.z, b.z) - reach);
 			BlockPos max = BlockPos.containing(Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach, Math.max(a.z, b.z) + reach);
 			for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-				double distance = distanceToSegment(Vec3.atCenterOf(pos), a, b);
+				Vec3 point = Vec3.atCenterOf(pos);
+				double t = along(point, a, b);
+				double distance = point.distanceTo(a.add(b.subtract(a).scale(t)));
 				if (distance <= reach) {
 					distances.merge(pos.immutable(), distance, Math::min);
 				}
@@ -39,26 +42,28 @@ public final class PainterPath {
 	}
 
 	/**
-	 * Drops points closer than half the radius to the one kept before them, keeping the last: dragging gives a
-	 * point every tick, mostly next to each other, and each segment costs the volume around it.
+	 * Returns the indices of the points kept: drops points closer than half the radius to the one kept before them,
+	 * keeping the last. Dragging gives a point every tick, mostly next to each other, and each segment costs the
+	 * volume around it.
 	 */
-	private static List<Vec3> thin(final List<BlockPos> path, final int radius) {
+	private static List<Integer> thin(final List<BlockPos> path, final int radius) {
 		double spacing = Math.max(1.0, radius / 2.0);
-		List<Vec3> points = new ArrayList<>();
+		List<Integer> kept = new ArrayList<>();
 		for (int i = 0; i < path.size(); i++) {
-			Vec3 point = Vec3.atCenterOf(path.get(i));
-			if (points.isEmpty() || i == path.size() - 1 || point.distanceTo(points.getLast()) >= spacing) {
-				points.add(point);
+			if (kept.isEmpty() || i == path.size() - 1 || Math.sqrt(path.get(i).distSqr(path.get(kept.getLast()))) >= spacing) {
+				kept.add(i);
 			}
 		}
 
-		return points;
+		return kept;
 	}
 
-	private static double distanceToSegment(final Vec3 point, final Vec3 a, final Vec3 b) {
+	/**
+	 * How far along the segment from {@code a} to {@code b} (0 to 1) the point closest to {@code point} lies.
+	 */
+	private static double along(final Vec3 point, final Vec3 a, final Vec3 b) {
 		Vec3 ab = b.subtract(a);
 		double lengthSqr = ab.lengthSqr();
-		double t = lengthSqr == 0.0 ? 0.0 : Math.clamp(point.subtract(a).dot(ab) / lengthSqr, 0.0, 1.0);
-		return point.distanceTo(a.add(ab.scale(t)));
+		return lengthSqr == 0.0 ? 0.0 : Math.clamp(point.subtract(a).dot(ab) / lengthSqr, 0.0, 1.0);
 	}
 }

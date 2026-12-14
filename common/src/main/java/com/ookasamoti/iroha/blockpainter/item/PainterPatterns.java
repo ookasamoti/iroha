@@ -6,6 +6,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
@@ -30,12 +32,15 @@ public final class PainterPatterns {
 	 * Returns the block for each target; positions left out stay as they are.
 	 *
 	 * @param distances each target with its distance to the painted path (the clicked block for a single click)
+	 * @param current the block now at a target
 	 */
-	public static Map<BlockPos, Block> assign(final PainterSettings settings, final Map<BlockPos, Double> distances, final RandomSource random) {
+	public static Map<BlockPos, Block> assign(
+		final PainterSettings settings, final Map<BlockPos, Double> distances, final Function<BlockPos, Block> current, final RandomSource random
+	) {
 		// A fixed order, so the same random seed would give the same result
 		List<BlockPos> targets = distances.keySet().stream().sorted().toList();
 		return switch (settings.options().pattern()) {
-			case GRADIENT -> gradient(settings, distances, targets, random);
+			case GRADIENT -> gradient(settings, distances, targets, current, random);
 			case RANDOM -> random(settings, targets, random);
 			case CLUSTERED -> clustered(settings, targets, random);
 		};
@@ -59,15 +64,39 @@ public final class PainterPatterns {
 		return rows;
 	}
 
+	private static List<Row> gradientRows(final PainterSettings settings) {
+		return rows(settings, settings.selectedSlot(), settings.gradientUp() ? -1 : 1);
+	}
+
+	/**
+	 * The band {@code block} belongs to, or -1 when it is none of the gradient's blocks. Blocks go by material, so
+	 * the stairs a band painted still count as that band.
+	 */
+	private static int bandOf(final List<Row> rows, final Block block) {
+		Block material = BlockBrushPainter.findBase(block);
+		for (int band = 0; band < rows.size(); band++) {
+			Block row = rows.get(band).block();
+			if (row == block || BlockBrushPainter.findBase(row) == material) {
+				return band;
+			}
+		}
+
+		return -1;
+	}
+
 	/**
 	 * Bands around the painted path, from the selected row outwards through the rows after it (before it when the
 	 * gradient runs up), each as thick as its share of the weights. Noise shifts each block's distance by up to that
-	 * many blocks either way, so the bands fray into each other.
+	 * many blocks either way, so the bands fray into each other. With Blend on, a block already in one of the bands
+	 * never moves to a band further out: the new gradient still starts from the selected row at full strength, but
+	 * where an existing gradient is nearer its start, that stays as it is, so the two merge instead of the new one
+	 * painting its outer bands over the old one.
 	 */
 	private static Map<BlockPos, Block> gradient(
-		final PainterSettings settings, final Map<BlockPos, Double> distances, final List<BlockPos> targets, final RandomSource random
+		final PainterSettings settings, final Map<BlockPos, Double> distances, final List<BlockPos> targets,
+		final Function<BlockPos, Block> current, final RandomSource random
 	) {
-		List<Row> rows = rows(settings, settings.selectedSlot(), settings.gradientUp() ? -1 : 1);
+		List<Row> rows = gradientRows(settings);
 		Map<BlockPos, Block> result = new HashMap<>();
 		if (rows.isEmpty()) {
 			return result;
@@ -75,21 +104,29 @@ public final class PainterPatterns {
 
 		int total = rows.stream().mapToInt(Row::weight).sum();
 		double radius = settings.options().radius() + 0.5;
-		int noise = settings.options().noise();
+		double noise = settings.options().noise();
+		boolean blend = settings.options().blend();
 		for (BlockPos pos : targets) {
 			double distance = distances.get(pos) + (noise == 0 ? 0.0 : (random.nextDouble() * 2.0 - 1.0) * noise);
 			double reached = Math.clamp(distance / radius, 0.0, 1.0) * total;
+			int band = rows.size() - 1;
 			int sum = 0;
-			Block block = rows.getLast().block();
-			for (Row row : rows) {
-				sum += row.weight();
+			for (int index = 0; index < rows.size(); index++) {
+				sum += rows.get(index).weight();
 				if (reached < sum) {
-					block = row.block();
+					band = index;
 					break;
 				}
 			}
 
-			result.put(pos, block);
+			if (blend) {
+				int existing = bandOf(rows, current.apply(pos));
+				if (existing >= 0 && existing < band) {
+					continue;
+				}
+			}
+
+			result.put(pos, rows.get(band).block());
 		}
 
 		return result;

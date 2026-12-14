@@ -40,6 +40,8 @@
   "iroha.block_painter.block": "ブロック",
   "iroha.block_painter.weight": "重み",
   "iroha.block_painter.noise": "ノイズ",
+  "iroha.block_painter.blend": "なじませる",
+  "iroha.block_painter.blend.tooltip": "ON：すでにあるグラデーションとなじませます。新しいグラデーションは通常どおり選択中の行から始まりますが、より始点に近い帯のブロックはそのまま残します。\nOFF：あるものに関係なく、新しいグラデーションで塗ります。",
   "iroha.block_painter.base": "ベース",
   "iroha.block_painter.cluster": "クラスター",
   "iroha.block_painter.cluster_size": "クラスターサイズ",

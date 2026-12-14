@@ -95,7 +95,7 @@ public final class BlockPainter {
 		});
 
 		List<Change> changes = new ArrayList<>();
-		PainterPatterns.assign(settings, distances, level.getRandom()).forEach((pos, block) -> {
+		PainterPatterns.assign(settings, distances, pos -> level.getBlockState(pos).getBlock(), level.getRandom()).forEach((pos, block) -> {
 			BlockState old = level.getBlockState(pos);
 			BlockState replacement = BlockBrushPainter.createReplacement(old, block, false);
 			if (replacement == null || losesContents(level, pos, replacement)) {

@@ -155,35 +155,41 @@ public record PainterSettings(
 	 * The settings changed by the menu's widgets, which the client sends back as a whole.
 	 *
 	 * @param weights the weight of each pattern row, 0 to 100
-	 * @param noise how far, in blocks, Gradient shifts each block's distance at random
+	 * @param noise how far, in blocks, Gradient shifts each block's distance at random. Fractions matter: distances
+	 *              are fractional (a diagonal neighbour is 1.41 away), so a smaller noise frays only the blocks
+	 *              nearer a band's edge
 	 * @param whitelist whether the target list names the only blocks painted over, rather than blocks never painted over
+	 * @param blend whether Gradient keeps the blocks of a gradient already there that are nearer its start than the
+	 *              new one would make them, instead of painting over them
 	 */
 	public record Options(
-		int radius, PainterPattern pattern, List<Integer> weights, int noise, int clusterMin, int clusterMax, boolean whitelist
+		int radius, PainterPattern pattern, List<Integer> weights, double noise, int clusterMin, int clusterMax, boolean whitelist, boolean blend
 	) {
 		public static final int MIN_RADIUS = 1;
 		public static final int MAX_RADIUS = 30;
 		public static final int MAX_WEIGHT = 100;
-		public static final int MAX_NOISE = 10;
+		public static final double MAX_NOISE = 10.0;
 		public static final int MAX_CLUSTER_SIZE = 64;
-		public static final Options DEFAULT = new Options(6, PainterPattern.GRADIENT, defaultWeights(), 2, 1, 5, false);
+		public static final Options DEFAULT = new Options(6, PainterPattern.GRADIENT, defaultWeights(), 0.7, 1, 5, false, true);
 		public static final Codec<Options> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.intRange(MIN_RADIUS, MAX_RADIUS).optionalFieldOf("radius", DEFAULT.radius).forGetter(Options::radius),
 			PainterPattern.CODEC.optionalFieldOf("pattern", DEFAULT.pattern).forGetter(Options::pattern),
 			Codec.intRange(0, MAX_WEIGHT).listOf(WEIGHTED_SLOTS, WEIGHTED_SLOTS).optionalFieldOf("weights", DEFAULT.weights).forGetter(Options::weights),
-			Codec.intRange(0, MAX_NOISE).optionalFieldOf("noise", DEFAULT.noise).forGetter(Options::noise),
+			Codec.doubleRange(0.0, MAX_NOISE).optionalFieldOf("noise", DEFAULT.noise).forGetter(Options::noise),
 			Codec.intRange(1, MAX_CLUSTER_SIZE).optionalFieldOf("cluster_min", DEFAULT.clusterMin).forGetter(Options::clusterMin),
 			Codec.intRange(1, MAX_CLUSTER_SIZE).optionalFieldOf("cluster_max", DEFAULT.clusterMax).forGetter(Options::clusterMax),
-			Codec.BOOL.optionalFieldOf("whitelist", DEFAULT.whitelist).forGetter(Options::whitelist)
+			Codec.BOOL.optionalFieldOf("whitelist", DEFAULT.whitelist).forGetter(Options::whitelist),
+			Codec.BOOL.optionalFieldOf("blend", DEFAULT.blend).forGetter(Options::blend)
 		).apply(instance, Options::new));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Options::radius,
 			PainterPattern.STREAM_CODEC, Options::pattern,
 			ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(WEIGHTED_SLOTS)), Options::weights,
-			ByteBufCodecs.VAR_INT, Options::noise,
+			ByteBufCodecs.DOUBLE, Options::noise,
 			ByteBufCodecs.VAR_INT, Options::clusterMin,
 			ByteBufCodecs.VAR_INT, Options::clusterMax,
 			ByteBufCodecs.BOOL, Options::whitelist,
+			ByteBufCodecs.BOOL, Options::blend,
 			Options::new
 		);
 
@@ -212,8 +218,8 @@ public record PainterSettings(
 
 			int min = Mth.clamp(this.clusterMin, 1, MAX_CLUSTER_SIZE);
 			return new Options(
-				Mth.clamp(this.radius, MIN_RADIUS, MAX_RADIUS), this.pattern, clampedWeights, Mth.clamp(this.noise, 0, MAX_NOISE),
-				min, Mth.clamp(this.clusterMax, min, MAX_CLUSTER_SIZE), this.whitelist
+				Mth.clamp(this.radius, MIN_RADIUS, MAX_RADIUS), this.pattern, clampedWeights, Double.isFinite(this.noise) ? Mth.clamp(this.noise, 0.0, MAX_NOISE) : DEFAULT.noise,
+				min, Mth.clamp(this.clusterMax, min, MAX_CLUSTER_SIZE), this.whitelist, this.blend
 			);
 		}
 
@@ -222,29 +228,33 @@ public record PainterSettings(
 		}
 
 		public Options withRadius(final int radius) {
-			return new Options(radius, this.pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, this.whitelist).sanitized();
+			return new Options(radius, this.pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, this.whitelist, this.blend).sanitized();
 		}
 
 		public Options withPattern(final PainterPattern pattern) {
-			return new Options(this.radius, pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, this.whitelist);
+			return new Options(this.radius, pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, this.whitelist, this.blend);
 		}
 
 		public Options withWeight(final int slot, final int weight) {
 			List<Integer> changed = new ArrayList<>(this.weights);
 			changed.set(slot, weight);
-			return new Options(this.radius, this.pattern, changed, this.noise, this.clusterMin, this.clusterMax, this.whitelist);
+			return new Options(this.radius, this.pattern, changed, this.noise, this.clusterMin, this.clusterMax, this.whitelist, this.blend);
 		}
 
-		public Options withNoise(final int noise) {
-			return new Options(this.radius, this.pattern, this.weights, noise, this.clusterMin, this.clusterMax, this.whitelist);
+		public Options withNoise(final double noise) {
+			return new Options(this.radius, this.pattern, this.weights, noise, this.clusterMin, this.clusterMax, this.whitelist, this.blend);
 		}
 
 		public Options withClusterSize(final int min, final int max) {
-			return new Options(this.radius, this.pattern, this.weights, this.noise, min, max, this.whitelist);
+			return new Options(this.radius, this.pattern, this.weights, this.noise, min, max, this.whitelist, this.blend);
+		}
+
+		public Options withBlend(final boolean blend) {
+			return new Options(this.radius, this.pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, this.whitelist, blend);
 		}
 
 		public Options withWhitelist(final boolean whitelist) {
-			return new Options(this.radius, this.pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, whitelist);
+			return new Options(this.radius, this.pattern, this.weights, this.noise, this.clusterMin, this.clusterMax, whitelist, this.blend);
 		}
 	}
 }
