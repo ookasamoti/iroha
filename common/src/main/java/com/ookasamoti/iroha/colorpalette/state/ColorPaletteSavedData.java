@@ -1,0 +1,88 @@
+package com.ookasamoti.iroha.colorpalette.state;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import com.ookasamoti.iroha.Iroha;
+import com.ookasamoti.iroha.colorpalette.network.PaletteColorEntry;
+import com.ookasamoti.iroha.colorpalette.palette.HighlightMarker;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * ワールド(ディメンション)内に生成された全カラーパレットを保持する永続データ。
+ */
+public final class ColorPaletteSavedData extends SavedData {
+	private static final Codec<PaletteInstance> INSTANCE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			BlockPos.CODEC.fieldOf("origin").forGetter(PaletteInstance::origin),
+			Codec.INT.fieldOf("saturation_scale").forGetter(PaletteInstance::saturationScale),
+			Codec.INT.fieldOf("lightness_scale").forGetter(PaletteInstance::lightnessScale),
+			Codec.BOOL.fieldOf("align").forGetter(PaletteInstance::align),
+			PaletteColorEntry.CODEC.listOf().fieldOf("source_entries").forGetter(PaletteInstance::sourceEntries),
+			UUIDUtil.CODEC.listOf().fieldOf("displays").forGetter(PaletteInstance::displayIds),
+			HighlightMarker.CODEC.listOf().fieldOf("highlights").forGetter(PaletteInstance::highlights)
+	).apply(instance, PaletteInstance::new));
+
+	public static final Codec<ColorPaletteSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			INSTANCE_CODEC.listOf().fieldOf("palettes").forGetter(data -> data.palettes)
+	).apply(instance, ColorPaletteSavedData::new));
+
+	public static final SavedDataType<ColorPaletteSavedData> TYPE = new SavedDataType<>(
+			Iroha.id("color_palettes"), ColorPaletteSavedData::new, CODEC, DataFixTypes.LEVEL
+	);
+
+	private final List<PaletteInstance> palettes;
+
+	public ColorPaletteSavedData() {
+		this(new ArrayList<>());
+	}
+
+	private ColorPaletteSavedData(List<PaletteInstance> palettes) {
+		this.palettes = new ArrayList<>(palettes);
+	}
+
+	public static ColorPaletteSavedData get(ServerLevel level) {
+		return level.getDataStorage().computeIfAbsent(TYPE);
+	}
+
+	public List<PaletteInstance> palettes() {
+		return palettes;
+	}
+
+	public void addPalette(PaletteInstance instance) {
+		palettes.add(instance);
+		setDirty();
+	}
+
+	public void removePalette(PaletteInstance instance) {
+		if (palettes.remove(instance)) {
+			setDirty();
+		}
+	}
+
+	public List<HighlightMarker> allHighlights() {
+		List<HighlightMarker> result = new ArrayList<>();
+		for (PaletteInstance instance : palettes) {
+			result.addAll(instance.highlights());
+		}
+		return result;
+	}
+
+	/**
+	 * 指定座標(Palette Blockの位置)を原点とするパレットを探す。
+	 */
+	public PaletteInstance findByOrigin(BlockPos origin) {
+		for (PaletteInstance instance : palettes) {
+			if (instance.origin().equals(origin)) {
+				return instance;
+			}
+		}
+		return null;
+	}
+}

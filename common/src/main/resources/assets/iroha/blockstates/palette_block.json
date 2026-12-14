@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "iroha:block/palette_block"
+    }
+  }
+}

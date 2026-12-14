@@ -1,0 +1,18 @@
+package com.ookasamoti.iroha.mixin;
+
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Invoker;
+
+/**
+ * block_displayが表示しているブロックの取得・設定。バニラではprivate。
+ */
+@Mixin(Display.BlockDisplay.class)
+public interface BlockDisplayAccessor {
+	@Invoker("getBlockState")
+	BlockState iroha$getBlockState();
+
+	@Invoker("setBlockState")
+	void iroha$setBlockState(BlockState blockState);
+}

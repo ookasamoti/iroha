@@ -1,0 +1,8 @@
+{
+	"values": [
+		"minecraft:spawner",
+		"minecraft:trial_spawner",
+		"minecraft:vault",
+		"minecraft:beacon"
+	]
+}

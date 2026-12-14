@@ -1,0 +1,5 @@
+{
+  "model": {
+    "type": "iroha:block_state"
+  }
+}

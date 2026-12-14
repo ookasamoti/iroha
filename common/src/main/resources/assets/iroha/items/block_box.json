@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "iroha:item/block_box",
+    "model": {
+      "type": "minecraft:chest",
+      "texture": "iroha:block_box"
+    }
+  }
+}

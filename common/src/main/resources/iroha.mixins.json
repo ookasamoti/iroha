@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ookasamoti.iroha.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BlockDisplayAccessor",
+    "BlockDisplayPickMixin",
+    "DisplayAccessor"
+  ],
+  "client": [
+    "GameTestBlockHighlightRendererMixin",
+    "GuiGraphicsExtractorMixin",
+    "MinecraftMixin",
+    "MouseHandlerMixin",
+    "SpriteContentsAccessor"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}
