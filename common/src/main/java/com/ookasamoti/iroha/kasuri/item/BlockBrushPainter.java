@@ -27,19 +27,33 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BasePressurePlateBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.CarpetBlock;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
+import net.minecraft.world.level.block.ChainBlock;
+import net.minecraft.world.level.block.CopperBulbBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LightningRodBlock;
+import net.minecraft.world.level.block.MossyCarpetBlock;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.TorchBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.WaterloggedTransparentBlock;
+import net.minecraft.world.level.block.WeatheringCopperCollection;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -56,22 +70,45 @@ import org.jspecify.annotations.Nullable;
  */
 public final class BlockBrushPainter {
 	/**
-	 * Block shapes that may only be swapped for a block of the same shape (stairs for stairs, slab for slab, ...),
-	 * with the id suffix blocks of that shape usually have.
+	 * A block shape that may only be swapped for a block of the same shape (stairs for stairs, slab for slab, ...),
+	 * with the id suffixes blocks of that shape usually have.
 	 */
-	private static final Map<Class<? extends Block>, String> VARIANT_SHAPES = Map.ofEntries(
-		Map.entry(StairBlock.class, "stairs"),
-		Map.entry(SlabBlock.class, "slab"),
-		Map.entry(WallBlock.class, "wall"),
-		Map.entry(FenceBlock.class, "fence"),
-		Map.entry(FenceGateBlock.class, "fence_gate"),
-		Map.entry(TrapDoorBlock.class, "trapdoor"),
-		Map.entry(BasePressurePlateBlock.class, "pressure_plate"),
-		Map.entry(ButtonBlock.class, "button"),
-		Map.entry(IronBarsBlock.class, "pane"),
-		Map.entry(CarpetBlock.class, "carpet"),
+	private record Shape(Class<? extends Block> type, List<String> suffixes) {
+		Shape(final Class<? extends Block> type, final String... suffixes) {
+			this(type, List.of(suffixes));
+		}
+	}
+
+	/**
+	 * The shapes, a subclass before its superclass (a wall torch is also a TorchBlock), since a block takes the first
+	 * shape it is an instance of.
+	 */
+	private static final List<Shape> SHAPES = List.of(
+		new Shape(StairBlock.class, "stairs"),
+		new Shape(SlabBlock.class, "slab"),
+		new Shape(WallBlock.class, "wall"),
+		new Shape(FenceBlock.class, "fence"),
+		new Shape(FenceGateBlock.class, "fence_gate"),
+		new Shape(TrapDoorBlock.class, "trapdoor"),
+		new Shape(BasePressurePlateBlock.class, "pressure_plate"),
+		new Shape(ButtonBlock.class, "button"),
+		// Glass panes and metal bars (iron_bars, copper_bars) share a class
+		new Shape(IronBarsBlock.class, "pane", "bars"),
+		new Shape(CarpetBlock.class, "carpet"),
+		new Shape(MossyCarpetBlock.class, "carpet"),
 		// Shelves are not in vanilla's block families, so they are found by name only (oak_planks -> oak_shelf)
-		Map.entry(ShelfBlock.class, "shelf")
+		new Shape(ShelfBlock.class, "shelf"),
+		new Shape(StandingSignBlock.class, "sign"),
+		new Shape(WallSignBlock.class, "wall_sign"),
+		new Shape(CeilingHangingSignBlock.class, "hanging_sign"),
+		new Shape(WallHangingSignBlock.class, "wall_hanging_sign"),
+		new Shape(WallTorchBlock.class, "wall_torch"),
+		new Shape(TorchBlock.class, "torch"),
+		new Shape(LanternBlock.class, "lantern"),
+		new Shape(ChainBlock.class, "chain"),
+		new Shape(CopperBulbBlock.class, "bulb"),
+		new Shape(WaterloggedTransparentBlock.class, "grate"),
+		new Shape(LightningRodBlock.class, "lightning_rod")
 	);
 
 	/**
@@ -80,10 +117,30 @@ public final class BlockBrushPainter {
 	private static final List<String> BASE_SUFFIXES = List.of("_planks", "_wool", "_block");
 
 	/**
-	 * Shaped variants of vanilla block families mapped to their base block (oak_stairs -> oak_planks).
+	 * Vanilla variants whose base cannot be told from their ids, mapped to it: every copper variant goes with the
+	 * copper block of the same weathering and waxing (lightning_rod has no "copper" in its id at all), and a few
+	 * iron and gold blocks have names of their own.
+	 */
+	private static final Supplier<Map<Block, Block>> EXTRA_BASES = Suppliers.memoize(() -> {
+		Map<Block, Block> bases = new HashMap<>();
+		for (WeatheringCopperCollection<Block> variants : List.of(
+			Blocks.COPPER_BARS, Blocks.COPPER_CHAIN, Blocks.COPPER_LANTERN, Blocks.COPPER_BULB, Blocks.COPPER_GRATE, Blocks.LIGHTNING_ROD
+		)) {
+			WeatheringCopperCollection.zipApply(Blocks.COPPER_BLOCK, variants, (base, variant) -> bases.put(variant, base));
+		}
+
+		bases.put(Blocks.LANTERN, Blocks.IRON_BLOCK);
+		bases.put(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, Blocks.IRON_BLOCK);
+		bases.put(Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE, Blocks.GOLD_BLOCK);
+		return bases;
+	});
+
+	/**
+	 * Shaped variants of vanilla block families and {@link #EXTRA_BASES} mapped to their base block
+	 * (oak_stairs -> oak_planks).
 	 */
 	private static final Supplier<Map<Block, Block>> VARIANT_BASES = Suppliers.memoize(() -> {
-		Map<Block, Block> bases = new HashMap<>();
+		Map<Block, Block> bases = new HashMap<>(EXTRA_BASES.get());
 		BlockFamilies.getAllFamilies().forEach(family -> family.getVariants().values().forEach(variant -> {
 			if (variantShape(variant) != null) {
 				bases.putIfAbsent(variant, family.getBaseBlock());
@@ -292,8 +349,8 @@ public final class BlockBrushPainter {
 		}
 
 		// A full block paints a variant target with its own variant of that shape (oak planks on stairs -> oak stairs)
-		Class<? extends Block> targetShape = variantShape(target.getBlock());
-		Class<? extends Block> sourceShape = variantShape(source);
+		Shape targetShape = variantShape(target.getBlock());
+		Shape sourceShape = variantShape(source);
 		if (keepShape && targetShape == null && sourceShape != null) {
 			return null;
 		}
@@ -311,9 +368,9 @@ public final class BlockBrushPainter {
 		return replacement;
 	}
 
-	private static @Nullable Class<? extends Block> variantShape(final Block block) {
-		for (Class<? extends Block> shape : VARIANT_SHAPES.keySet()) {
-			if (shape.isInstance(block)) {
+	private static @Nullable Shape variantShape(final Block block) {
+		for (Shape shape : SHAPES) {
+			if (shape.type().isInstance(block)) {
 				return shape;
 			}
 		}
@@ -322,25 +379,32 @@ public final class BlockBrushPainter {
 	}
 
 	/**
-	 * Finds the block of the given shape made from {@code base}, using vanilla block families first and falling back
-	 * to id naming conventions for blocks without a family (mostly modded ones).
+	 * Finds the block of the given shape made from {@code base}: from {@link #EXTRA_BASES} and vanilla block families
+	 * first, falling back to id naming conventions for blocks without a family (mostly modded ones).
 	 */
-	private static @Nullable Block findVariant(final Block base, final Class<? extends Block> shape) {
+	private static @Nullable Block findVariant(final Block base, final Shape shape) {
+		for (Map.Entry<Block, Block> extra : EXTRA_BASES.get().entrySet()) {
+			if (extra.getValue() == base && variantShape(extra.getKey()) == shape) {
+				return extra.getKey();
+			}
+		}
+
 		BlockFamily family = BlockFamilies.getFamily(base);
 		if (family != null) {
 			for (Block variant : family.getVariants().values()) {
-				if (shape.isInstance(variant)) {
+				if (variantShape(variant) == shape) {
 					return variant;
 				}
 			}
 		}
 
 		Identifier id = BuiltInRegistries.BLOCK.getKey(base);
-		String suffix = "_" + VARIANT_SHAPES.get(shape);
 		for (String name : baseNames(id.getPath())) {
-			Block variant = BuiltInRegistries.BLOCK.getValue(id.withPath(name + suffix));
-			if (shape.isInstance(variant)) {
-				return variant;
+			for (String suffix : shape.suffixes()) {
+				Block variant = BuiltInRegistries.BLOCK.getValue(id.withPath(name + "_" + suffix));
+				if (variantShape(variant) == shape) {
+					return variant;
+				}
 			}
 		}
 
@@ -352,7 +416,7 @@ public final class BlockBrushPainter {
 	 * cherry planks), or {@code block} itself when it is not a variant or its base cannot be found.
 	 */
 	private static Block findBase(final Block block) {
-		Class<? extends Block> shape = variantShape(block);
+		Shape shape = variantShape(block);
 		if (shape == null) {
 			return block;
 		}
@@ -362,17 +426,20 @@ public final class BlockBrushPainter {
 			return base;
 		}
 
-		Identifier id = BuiltInRegistries.BLOCK.getKey(block);
-		String suffix = "_" + VARIANT_SHAPES.get(shape);
-		if (id.getPath().endsWith(suffix)) {
-			String name = id.getPath().substring(0, id.getPath().length() - suffix.length());
+		String path = BuiltInRegistries.BLOCK.getKey(block).getPath();
+		for (String suffix : shape.suffixes()) {
+			if (!path.endsWith("_" + suffix)) {
+				continue;
+			}
+
+			String name = path.substring(0, path.length() - suffix.length() - 1);
 			List<String> candidates = new ArrayList<>(List.of(name, name + "s"));
 			for (String baseSuffix : BASE_SUFFIXES) {
 				candidates.add(name + baseSuffix);
 			}
 
 			for (String candidate : candidates) {
-				Block candidateBlock = BuiltInRegistries.BLOCK.getValue(id.withPath(candidate));
+				Block candidateBlock = BuiltInRegistries.BLOCK.getValue(BuiltInRegistries.BLOCK.getKey(block).withPath(candidate));
 				// Only accept a full block that really leads back here. Full: materials are (planks, wool, bricks),
 				// while a same-named plant is not (bamboo for bamboo_shelf, which should be bamboo_planks). Leading
 				// back also rules out air, which is what a missing id gives.

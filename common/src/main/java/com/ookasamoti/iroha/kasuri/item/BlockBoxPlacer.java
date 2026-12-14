@@ -1,6 +1,7 @@
 package com.ookasamoti.iroha.kasuri.item;
 
 import com.ookasamoti.iroha.Iroha;
+import com.ookasamoti.iroha.mixin.StandingAndWallBlockItemAccessor;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -15,11 +16,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.HangingSignItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -38,6 +41,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
@@ -142,17 +146,22 @@ public final class BlockBoxPlacer {
 		BlockState stored = selected.get(IrohaDataComponents.PALETTE_STATE);
 		// A copy each time, so nothing is ever used up
 		BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, selected.copy(), hit);
-		BlockState placed;
+		BlockState placed = null;
+		// BlockItem plays the sound for everyone but the player itself; when placing ourselves, we do that part too
+		boolean soundForOthers = true;
 		if (stored != null && !(stored.getBlock().asItem() instanceof BlockItem)) {
 			placed = placeWithoutItem(player, context, stored);
 		} else if (selected.getItem() instanceof BlockItem blockItem) {
 			placed = placeWithItem(context, blockItem, stored);
-		} else {
-			placed = null;
+			soundForOthers = false;
+			if (placed == null && blockItem instanceof HangingSignItem) {
+				placed = placeFreeWallHangingSign(player, context, blockItem, stored);
+				soundForOthers = true;
+			}
 		}
 
 		if (placed != null) {
-			playPlaceSound(player, context.getClickedPos(), placed, stored != null && !(stored.getBlock().asItem() instanceof BlockItem));
+			playPlaceSound(player, context.getClickedPos(), placed, soundForOthers);
 		}
 	}
 
@@ -182,14 +191,48 @@ public final class BlockBoxPlacer {
 			return null;
 		}
 
-		ServerLevel level = player.level();
-		BlockPos pos = context.getClickedPos();
 		BlockState state = stored.getBlock().getStateForPlacement(context);
-		if (state == null) {
+		return state == null ? null : placeState(player, context, copyKept(stored, state));
+	}
+
+	/**
+	 * A wall hanging sign can stay where it is with nothing on either side of it (it has no survival check), but its
+	 * item only places one next to a block or another wall hanging sign to hang from (WallHangingSignBlock#canPlace).
+	 * When the item placed nothing, the Block Box places the wall hanging sign anyway, facing the way the item would
+	 * have turned it: the first horizontal direction the player looks along, apart from the clicked face's axis.
+	 */
+	private static @Nullable BlockState placeFreeWallHangingSign(
+		final ServerPlayer player, final BlockPlaceContext context, final BlockItem item, final @Nullable BlockState stored
+	) {
+		if (!(((StandingAndWallBlockItemAccessor) item).iroha$getWallBlock() instanceof WallHangingSignBlock wallSign)) {
 			return null;
 		}
 
-		state = Block.updateFromNeighbourShapes(copyKept(stored, state), level, pos);
+		BlockPlaceContext placeContext = item.updatePlacementContext(context);
+		if (placeContext == null || !placeContext.canPlace()) {
+			return null;
+		}
+
+		for (Direction direction : placeContext.getNearestLookingDirections()) {
+			if (direction.getAxis().isHorizontal() && !direction.getAxis().test(placeContext.getClickedFace())) {
+				BlockState state = wallSign.defaultBlockState()
+					.setValue(WallHangingSignBlock.FACING, direction.getOpposite())
+					.setValue(WallHangingSignBlock.WATERLOGGED, placeContext.getLevel().getFluidState(placeContext.getClickedPos()).is(Fluids.WATER));
+				return placeState(player, placeContext, stored == null ? state : copyKept(stored, state));
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Places {@code state} the way BlockItem#place does once it knows the state: checks that it can stay there and
+	 * fits, sets it, applies the item's block entity data and runs the block's placement callback.
+	 */
+	private static @Nullable BlockState placeState(final ServerPlayer player, final BlockPlaceContext context, final BlockState placementState) {
+		ServerLevel level = player.level();
+		BlockPos pos = context.getClickedPos();
+		BlockState state = Block.updateFromNeighbourShapes(placementState, level, pos);
 		if (!state.canSurvive(level, pos) || !level.isUnobstructed(state, pos, CollisionContext.placementContext(player))) {
 			return null;
 		}
@@ -198,6 +241,7 @@ public final class BlockBoxPlacer {
 			return null;
 		}
 
+		BlockItem.updateCustomBlockEntityTag(level, player, pos, context.getItemInHand());
 		state.getBlock().setPlacedBy(level, pos, state, player, context.getItemInHand());
 		level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(player, state));
 		return state;

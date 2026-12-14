@@ -7,7 +7,8 @@
     "BlockDisplayAccessor",
     "BlockDisplayPickMixin",
     "DisplayAccessor",
-    "SignBlockMixin"
+    "SignBlockMixin",
+    "StandingAndWallBlockItemAccessor"
   ],
   "client": [
     "GameTestBlockHighlightRendererMixin",
