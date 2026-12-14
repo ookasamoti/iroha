@@ -24,6 +24,7 @@ neoforge/  NeoForge のエントリポイントと IPlatformHelper 実装
 | `network.IrohaPayloads` | 全パケットとハンドラの一覧。各ローダーはこれを登録するだけ |
 | `platform` | ローダー依存の処理（設定ディレクトリ、パケット送信）。`ServiceLoader` で実装を差し替え |
 | `blockbrush` | 旧 Kasuri（ほぼそのまま） |
+| `blockpainter` | ブロックペインター（半径内をパターンで塗る） |
 | `colorpalette` | 旧 Collarpallet + Palette Block |
 | `mixin` | 全 Mixin（common の `iroha.mixins.json`） |
 

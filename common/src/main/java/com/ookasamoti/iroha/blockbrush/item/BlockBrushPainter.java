@@ -235,7 +235,7 @@ public final class BlockBrushPainter {
 	 * (one shelf painted into another), its contents move over: the books on a shelf stay on it instead of being
 	 * dropped, which is what removing a container block entity normally does.
 	 */
-	private static boolean replaceKeepingContents(final ServerLevel level, final BlockPos pos, final BlockState replacement) {
+	public static boolean replaceKeepingContents(final ServerLevel level, final BlockPos pos, final BlockState replacement) {
 		BlockEntity old = level.getBlockEntity(pos);
 		BlockEntityType<?> type = old == null ? null : old.getType();
 		if (type == null || !type.isValid(replacement)) {
@@ -374,7 +374,7 @@ public final class BlockBrushPainter {
 		return stack.getItem() instanceof PaletteToolItem && player.canUseGameMasterBlocks() ? stack : null;
 	}
 
-	private static boolean canReach(final ServerPlayer player, final BlockPos pos) {
+	public static boolean canReach(final ServerPlayer player, final BlockPos pos) {
 		ServerLevel level = player.level();
 		return level.isLoaded(pos) && player.isWithinBlockInteractionRange(pos, 1.0) && level.mayInteract(player, pos);
 	}
@@ -384,7 +384,7 @@ public final class BlockBrushPainter {
 	 *
 	 * @param keepShape whether a variant source may only replace the same variant, even on a full block target
 	 */
-	private static @Nullable BlockState createReplacement(final BlockState target, final Block source, final boolean keepShape) {
+	public static @Nullable BlockState createReplacement(final BlockState target, final Block source, final boolean keepShape) {
 		if (target.isAir() || isMultiBlock(target)) {
 			return null;
 		}
@@ -487,7 +487,7 @@ public final class BlockBrushPainter {
 	 * The reverse of {@link #findVariant}: returns the base block {@code block} is a variant of (cherry stairs ->
 	 * cherry planks), or {@code block} itself when it is not a variant or its base cannot be found.
 	 */
-	private static Block findBase(final Block block) {
+	public static Block findBase(final Block block) {
 		Shape shape = variantShape(block);
 		if (shape == null) {
 			return block;

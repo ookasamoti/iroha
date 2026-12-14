@@ -8,6 +8,7 @@ import com.ookasamoti.iroha.blockbrush.item.PaletteToolItem;
 import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
+import com.ookasamoti.iroha.blockpainter.client.BlockPainterClient;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -66,6 +67,7 @@ public final class BlockBrushClient {
 
 	public static void onEndTick(final Minecraft minecraft) {
 		tick++;
+		BlockPainterClient.onEndTick();
 	}
 
 	/**
@@ -104,16 +106,16 @@ public final class BlockBrushClient {
 	 * Hotkey + wheel cycles the palette instead of the hotbar. Returns whether vanilla may still scroll the hotbar.
 	 */
 	public static boolean onHotbarScroll(final int oldSlot, final int newSlot) {
-		if (!isHoldingTool(Minecraft.getInstance().player) || !PALETTE_KEY.isDown()) {
-			return true;
-		}
-
 		// Follow the hotbar's direction, minding its wrap around
 		int delta = newSlot - oldSlot;
 		if (delta > 4) {
 			delta -= 9;
 		} else if (delta < -4) {
 			delta += 9;
+		}
+
+		if (!isHoldingTool(Minecraft.getInstance().player) || !PALETTE_KEY.isDown()) {
+			return BlockPainterClient.onHotbarScroll(Integer.signum(delta));
 		}
 
 		IrohaPayloads.sendToServer(new BrushPalettePayloads.Cycle(Integer.signum(delta)));

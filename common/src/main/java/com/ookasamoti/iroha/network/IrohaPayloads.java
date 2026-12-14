@@ -9,6 +9,8 @@ import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
+import com.ookasamoti.iroha.blockpainter.item.BlockPainter;
+import com.ookasamoti.iroha.blockpainter.network.PainterPayloads;
 import com.ookasamoti.iroha.platform.Services;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -39,6 +41,22 @@ public final class IrohaPayloads {
 			BlockBrushPainter.pick(player, payload.pos())),
 		new Serverbound<>(BrushPalettePayloads.PickDisplay.TYPE, BrushPalettePayloads.PickDisplay.STREAM_CODEC, (player, payload) ->
 			BlockBrushPainter.pickDisplay(player, payload.entityId())),
+		new Serverbound<>(PainterPayloads.Paint.TYPE, PainterPayloads.Paint.STREAM_CODEC, (player, payload) ->
+			BlockPainter.paint(player, payload.path())),
+		new Serverbound<>(PainterPayloads.Pick.TYPE, PainterPayloads.Pick.STREAM_CODEC, (player, payload) ->
+			BlockPainter.pick(player, payload.pos())),
+		new Serverbound<>(PainterPayloads.PickDisplay.TYPE, PainterPayloads.PickDisplay.STREAM_CODEC, (player, payload) ->
+			BlockPainter.pickDisplay(player, payload.entityId())),
+		new Serverbound<>(PainterPayloads.Undo.TYPE, PainterPayloads.Undo.STREAM_CODEC, (player, payload) ->
+			BlockPainter.undo(player)),
+		new Serverbound<>(PainterPayloads.Open.TYPE, PainterPayloads.Open.STREAM_CODEC, (player, payload) ->
+			BlockPainter.openMenu(player)),
+		new Serverbound<>(PainterPayloads.Radius.TYPE, PainterPayloads.Radius.STREAM_CODEC, (player, payload) ->
+			BlockPainter.changeRadius(player, payload.delta())),
+		new Serverbound<>(PainterPayloads.Cycle.TYPE, PainterPayloads.Cycle.STREAM_CODEC, (player, payload) ->
+			BlockPainter.cycle(player, payload.direction())),
+		new Serverbound<>(PainterPayloads.Options.TYPE, PainterPayloads.Options.STREAM_CODEC, (player, payload) ->
+			BlockPainter.updateOptions(player, payload.options())),
 		new Serverbound<>(GeneratePalettePayload.TYPE, GeneratePalettePayload.STREAM_CODEC, ColorPaletteNetworking::handleGenerate),
 		new Serverbound<>(PaletteBlockUpdatePayload.TYPE, PaletteBlockUpdatePayload.STREAM_CODEC, ColorPaletteNetworking::handlePaletteBlockUpdate)
 	);

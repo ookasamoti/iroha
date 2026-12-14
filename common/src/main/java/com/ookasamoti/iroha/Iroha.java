@@ -2,6 +2,7 @@ package com.ookasamoti.iroha;
 
 import com.ookasamoti.iroha.colorpalette.network.ColorPaletteNetworking;
 import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
+import com.ookasamoti.iroha.blockpainter.item.BlockPainter;
 import com.ookasamoti.iroha.registry.IrohaItems;
 import java.util.List;
 import net.minecraft.resources.Identifier;
@@ -30,6 +31,7 @@ public final class Iroha {
 
 	public static void onPlayerLeave(final ServerPlayer player) {
 		BlockBrushPainter.forget(player);
+		BlockPainter.forget(player);
 	}
 
 	/**
@@ -37,6 +39,6 @@ public final class Iroha {
 	 * players with the "Operator Items Tab" option enabled.
 	 */
 	public static List<Item> operatorTabItems() {
-		return List.of(IrohaItems.BLOCK_BRUSH, IrohaItems.BLOCK_BOX, IrohaItems.PALETTE_BLOCK);
+		return List.of(IrohaItems.BLOCK_BRUSH, IrohaItems.BLOCK_BOX, IrohaItems.BLOCK_PAINTER, IrohaItems.PALETTE_BLOCK);
 	}
 }

@@ -2,6 +2,8 @@ package com.ookasamoti.iroha.mixin;
 
 import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import com.ookasamoti.iroha.blockbrush.item.PaletteToolItem;
+import com.ookasamoti.iroha.blockpainter.client.PainterIcon;
+import com.ookasamoti.iroha.blockpainter.item.BlockPainterItem;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
@@ -14,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Draws the selected palette block of the Block Brush or Block Box at half size in the bottom left corner of the brush's slot.
+ * Draws the selected palette block of the Block Brush or Block Box at half size in the bottom left corner of the brush's slot,
+ * and the Block Painter's selected blocks and radius over its icon (see {@link PainterIcon}).
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsExtractorMixin {
@@ -26,6 +29,11 @@ public abstract class GuiGraphicsExtractorMixin {
 
 	@Inject(method = "itemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V", at = @At("TAIL"))
 	private void iroha$drawSelectedBlock(Font font, ItemStack itemStack, int x, int y, @Nullable String countText, CallbackInfo ci) {
+		if (itemStack.getItem() instanceof BlockPainterItem) {
+			PainterIcon.draw((GuiGraphicsExtractor) (Object) this, font, itemStack, x, y);
+			return;
+		}
+
 		if (!(itemStack.getItem() instanceof PaletteToolItem)) {
 			return;
 		}

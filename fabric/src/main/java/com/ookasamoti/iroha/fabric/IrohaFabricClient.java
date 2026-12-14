@@ -5,6 +5,8 @@ import com.ookasamoti.iroha.blockbrush.client.BlockBrushClient;
 import com.ookasamoti.iroha.blockbrush.client.model.BlockStateItemModel;
 import com.ookasamoti.iroha.blockbrush.client.model.SelectedEntryItemModel;
 import com.ookasamoti.iroha.blockbrush.client.screen.BrushPaletteScreen;
+import com.ookasamoti.iroha.blockpainter.client.BlockPainterClient;
+import com.ookasamoti.iroha.blockpainter.client.BlockPainterScreen;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import com.ookasamoti.iroha.colorpalette.client.ClientHighlightState;
@@ -25,7 +27,9 @@ public class IrohaFabricClient implements ClientModInitializer {
 		ItemModels.ID_MAPPER.put(Iroha.id("selected_entry"), SelectedEntryItemModel.Unbaked.MAP_CODEC);
 		KeyMapping.Category.register(BlockBrushClient.CATEGORY.id());
 		KeyMappingHelper.registerKeyMapping(BlockBrushClient.PALETTE_KEY);
+		KeyMappingHelper.registerKeyMapping(BlockPainterClient.RADIUS_KEY);
 		MenuScreens.register(IrohaMenus.BRUSH_PALETTE, BrushPaletteScreen::new);
+		MenuScreens.register(IrohaMenus.BLOCK_PAINTER, BlockPainterScreen::new);
 		ClientTickEvents.END_CLIENT_TICK.register(BlockBrushClient::onEndTick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientHighlightState.clear());
 

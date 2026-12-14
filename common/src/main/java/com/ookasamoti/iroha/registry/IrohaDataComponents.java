@@ -2,6 +2,7 @@ package com.ookasamoti.iroha.registry;
 
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
+import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -16,6 +17,8 @@ public final class IrohaDataComponents {
 	 */
 	public static DataComponentType<BlockState> PALETTE_STATE;
 
+	public static DataComponentType<PainterSettings> PAINTER_SETTINGS;
+
 	private IrohaDataComponents() {
 	}
 
@@ -24,6 +27,11 @@ public final class IrohaDataComponents {
 			BuiltInRegistries.DATA_COMPONENT_TYPE,
 			Iroha.id("brush_palette"),
 			DataComponentType.<BrushPalette>builder().persistent(BrushPalette.CODEC).networkSynchronized(BrushPalette.STREAM_CODEC).build()
+		);
+		PAINTER_SETTINGS = IrohaRegistration.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			Iroha.id("painter_settings"),
+			DataComponentType.<PainterSettings>builder().persistent(PainterSettings.CODEC).networkSynchronized(PainterSettings.STREAM_CODEC).build()
 		);
 		PALETTE_STATE = IrohaRegistration.register(
 			BuiltInRegistries.DATA_COMPONENT_TYPE,
