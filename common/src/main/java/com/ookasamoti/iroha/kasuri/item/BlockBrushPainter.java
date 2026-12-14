@@ -16,11 +16,13 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.BlockFamilies;
 import net.minecraft.data.BlockFamily;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.item.ItemStack;
@@ -31,15 +33,21 @@ import net.minecraft.world.level.block.CarpetBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,17 +59,19 @@ public final class BlockBrushPainter {
 	 * Block shapes that may only be swapped for a block of the same shape (stairs for stairs, slab for slab, ...),
 	 * with the id suffix blocks of that shape usually have.
 	 */
-	private static final Map<Class<? extends Block>, String> VARIANT_SHAPES = Map.of(
-		StairBlock.class, "stairs",
-		SlabBlock.class, "slab",
-		WallBlock.class, "wall",
-		FenceBlock.class, "fence",
-		FenceGateBlock.class, "fence_gate",
-		TrapDoorBlock.class, "trapdoor",
-		BasePressurePlateBlock.class, "pressure_plate",
-		ButtonBlock.class, "button",
-		IronBarsBlock.class, "pane",
-		CarpetBlock.class, "carpet"
+	private static final Map<Class<? extends Block>, String> VARIANT_SHAPES = Map.ofEntries(
+		Map.entry(StairBlock.class, "stairs"),
+		Map.entry(SlabBlock.class, "slab"),
+		Map.entry(WallBlock.class, "wall"),
+		Map.entry(FenceBlock.class, "fence"),
+		Map.entry(FenceGateBlock.class, "fence_gate"),
+		Map.entry(TrapDoorBlock.class, "trapdoor"),
+		Map.entry(BasePressurePlateBlock.class, "pressure_plate"),
+		Map.entry(ButtonBlock.class, "button"),
+		Map.entry(IronBarsBlock.class, "pane"),
+		Map.entry(CarpetBlock.class, "carpet"),
+		// Shelves are not in vanilla's block families, so they are found by name only (oak_planks -> oak_shelf)
+		Map.entry(ShelfBlock.class, "shelf")
 	);
 
 	/**
@@ -109,7 +119,7 @@ public final class BlockBrushPainter {
 		}
 
 		replacement = Block.updateFromNeighbourShapes(replacement, level, pos);
-		if (!level.setBlock(pos, replacement, Block.UPDATE_ALL)) {
+		if (!replaceKeepingContents(level, pos, replacement)) {
 			return;
 		}
 
@@ -120,6 +130,34 @@ public final class BlockBrushPainter {
 
 		SoundType soundType = replacement.getSoundType();
 		level.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+	}
+
+	/**
+	 * Sets {@code replacement} at {@code pos}. When the old and the new block keep the same kind of block entity
+	 * (one shelf painted into another), its contents move over: the books on a shelf stay on it instead of being
+	 * dropped, which is what removing a container block entity normally does.
+	 */
+	private static boolean replaceKeepingContents(final ServerLevel level, final BlockPos pos, final BlockState replacement) {
+		BlockEntity old = level.getBlockEntity(pos);
+		BlockEntityType<?> type = old == null ? null : old.getType();
+		if (type == null || !type.isValid(replacement)) {
+			return level.setBlock(pos, replacement, Block.UPDATE_ALL);
+		}
+
+		CompoundTag contents = old.saveCustomOnly(level.registryAccess());
+		// Skips the old block entity's removal side effects, that is dropping its contents
+		if (!level.setBlock(pos, replacement, Block.UPDATE_ALL | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS)) {
+			return false;
+		}
+
+		BlockEntity replaced = level.getBlockEntity(pos);
+		if (replaced != null && replaced.getType() == type) {
+			replaced.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), contents));
+			replaced.setChanged();
+			level.sendBlockUpdated(pos, replacement, replacement, Block.UPDATE_ALL);
+		}
+
+		return true;
 	}
 
 	public static void forget(final ServerPlayer player) {
@@ -335,14 +373,20 @@ public final class BlockBrushPainter {
 
 			for (String candidate : candidates) {
 				Block candidateBlock = BuiltInRegistries.BLOCK.getValue(id.withPath(candidate));
-				// Only accept it if it really leads back here, which also rules out air for missing ids
-				if (variantShape(candidateBlock) == null && findVariant(candidateBlock, shape) == block) {
+				// Only accept a full block that really leads back here. Full: materials are (planks, wool, bricks),
+				// while a same-named plant is not (bamboo for bamboo_shelf, which should be bamboo_planks). Leading
+				// back also rules out air, which is what a missing id gives.
+				if (variantShape(candidateBlock) == null && isFullBlock(candidateBlock) && findVariant(candidateBlock, shape) == block) {
 					return candidateBlock;
 				}
 			}
 		}
 
 		return block;
+	}
+
+	private static boolean isFullBlock(final Block block) {
+		return Shapes.block().equals(block.defaultBlockState().getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
 	}
 
 	private static List<String> baseNames(final String path) {

@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.RedstoneSide;
+import net.minecraft.world.level.block.state.properties.SideChainPart;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.WallSide;
@@ -52,7 +53,7 @@ public final class BlockBoxPlacer {
 	private static final Set<Class<?>> PLACEMENT_VALUE_TYPES = Set.of(
 		Direction.class, Direction.Axis.class, FrontAndTop.class, AttachFace.class, Half.class, StairsShape.class,
 		RailShape.class, DoubleBlockHalf.class, BedPart.class, ChestType.class, DoorHingeSide.class,
-		BellAttachType.class, WallSide.class, RedstoneSide.class
+		BellAttachType.class, WallSide.class, RedstoneSide.class, SideChainPart.class
 	);
 	private static final Set<String> PLACEMENT_PROPERTY_NAMES = Set.of(
 		"waterlogged", "north", "east", "south", "west", "up", "down", "rotation", "in_wall", "powered",
