@@ -6,7 +6,7 @@ import com.ookasamoti.iroha.colorpalette.network.PaletteColorEntry;
 import com.ookasamoti.iroha.colorpalette.palette.BlockEligibility;
 import com.ookasamoti.iroha.colorpalette.palette.PaletteFilter;
 import com.ookasamoti.iroha.colorpalette.palette.PaletteSettings;
-import com.ookasamoti.iroha.platform.Services;
+import com.ookasamoti.iroha.network.IrohaPayloads;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -46,6 +46,6 @@ public final class ClientPaletteGenerator {
 			}
 		}
 
-		Services.PLATFORM.sendToServer(new GeneratePalettePayload(origin, settings, filter, entries));
+		IrohaPayloads.sendToServer(new GeneratePalettePayload(origin, settings, filter, entries));
 	}
 }

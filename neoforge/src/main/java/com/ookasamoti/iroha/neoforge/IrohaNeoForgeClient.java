@@ -8,7 +8,9 @@ import com.ookasamoti.iroha.blockbrush.client.screen.BrushPaletteScreen;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
+import com.ookasamoti.iroha.colorpalette.client.ClientHighlightState;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
@@ -34,5 +36,6 @@ public class IrohaNeoForgeClient {
 			event.register(IrohaMenus.BRUSH_PALETTE, BrushPaletteScreen::new));
 
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> BlockBrushClient.onEndTick(Minecraft.getInstance()));
+		NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> ClientHighlightState.clear());
 	}
 }

@@ -23,7 +23,7 @@ public class IrohaFabric implements ModInitializer {
 		IrohaPayloads.CLIENTBOUND.forEach(entry -> registerClientboundType(entry));
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.OP_BLOCKS).register(output -> {
-			if (output.shouldShowOpRestrictedItems()) {
+			if (output.shouldShowOpRestrictedItems() && IrohaPayloads.serverHasIroha()) {
 				output.insertAfter(Items.DEBUG_STICK, Iroha.operatorTabItems().toArray(Item[]::new));
 			}
 		});

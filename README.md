@@ -4,6 +4,7 @@ Kasuri（ブロックブラシ / ブロックボックス）と Collarpallet（�
 
 - Minecraft 26.3 / Java 25
 - Fabric（Fabric API 必須）と NeoForge（前提modなし）
+- クライアントだけに入れても、Iroha の無いサーバーに接続できる（そこでは何もしない）
 - テンプレート: [jaredlll08/MultiLoader-Template](https://github.com/jaredlll08/MultiLoader-Template)（26.3 ブランチ）
 
 ## 構成

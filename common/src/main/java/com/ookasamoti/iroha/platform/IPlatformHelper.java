@@ -14,5 +14,10 @@ public interface IPlatformHelper {
 	 */
 	void sendToServer(CustomPacketPayload payload);
 
+	/**
+	 * Whether the server the client is connected to accepts this payload, that is, runs Iroha too. Client only.
+	 */
+	boolean canSendToServer(CustomPacketPayload.Type<?> type);
+
 	void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
 }

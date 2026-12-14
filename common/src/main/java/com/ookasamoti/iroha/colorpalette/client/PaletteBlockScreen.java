@@ -4,7 +4,7 @@ import com.ookasamoti.iroha.colorpalette.block.PaletteBlockEntity;
 import com.ookasamoti.iroha.colorpalette.network.PaletteBlockUpdatePayload;
 import com.ookasamoti.iroha.colorpalette.palette.PaletteFilter;
 import com.ookasamoti.iroha.colorpalette.palette.PaletteSettings;
-import com.ookasamoti.iroha.platform.Services;
+import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaBlocks;
 import java.util.function.IntConsumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -135,7 +135,7 @@ public class PaletteBlockScreen extends Screen {
 	}
 
 	private void onAction(final PaletteBlockUpdatePayload.Action action) {
-		Services.PLATFORM.sendToServer(new PaletteBlockUpdatePayload(
+		IrohaPayloads.sendToServer(new PaletteBlockUpdatePayload(
 			this.blockEntity.getBlockPos(), this.settings(), this.filter(), action
 		));
 		this.minecraft.gui.setScreen(null);

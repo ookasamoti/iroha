@@ -40,7 +40,9 @@ public class IrohaNeoForge {
 	}
 
 	private static void registerPayloads(final RegisterPayloadHandlersEvent event) {
-		PayloadRegistrar registrar = event.registrar("1");
+		// Optional, so the client can still join servers without Iroha (vanilla ones included): NeoForge refuses a
+		// connection that lacks a required channel. Iroha itself stays quiet there, see IrohaPayloads.serverHasIroha.
+		PayloadRegistrar registrar = event.registrar("1").optional();
 		IrohaPayloads.SERVERBOUND.forEach(entry -> registerServerbound(registrar, entry));
 		IrohaPayloads.CLIENTBOUND.forEach(entry -> registerClientbound(registrar, entry));
 	}
@@ -55,7 +57,7 @@ public class IrohaNeoForge {
 
 	private static void addToCreativeTab(final BuildCreativeModeTabContentsEvent event) {
 		// Operator Utilities tab only shows its contents to players with the "Operator Items Tab" option enabled
-		if (!event.getTabKey().equals(CreativeModeTabs.OP_BLOCKS) || !event.hasPermissions()) {
+		if (!event.getTabKey().equals(CreativeModeTabs.OP_BLOCKS) || !event.hasPermissions() || !IrohaPayloads.serverHasIroha()) {
 			return;
 		}
 

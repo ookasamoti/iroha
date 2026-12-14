@@ -20,4 +20,11 @@ public final class ClientHighlightState {
 	public static List<HighlightMarker> get() {
 		return markers;
 	}
+
+	/**
+	 * 切断時に呼ぶ。残しておくと、次に入ったワールドやサーバー（Irohaの無いSMPなど）の同じ座標に枠が描かれてしまう。
+	 */
+	public static void clear() {
+		markers = List.of();
+	}
 }

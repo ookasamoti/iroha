@@ -9,6 +9,7 @@ import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
+import com.ookasamoti.iroha.platform.Services;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -52,6 +53,25 @@ public final class IrohaPayloads {
 	);
 
 	private IrohaPayloads() {
+	}
+
+	/**
+	 * Whether the server the client is playing on runs Iroha too. Client only. The same client may join servers
+	 * without it (Iroha used only in single player): there Iroha's items are kept out of the creative inventory,
+	 * since the server would not know them and drops the connection when one is taken, and block displays are left
+	 * as vanilla has them (see BlockDisplayPickMixin).
+	 */
+	public static boolean serverHasIroha() {
+		return Services.PLATFORM.canSendToServer(BrushPaintPayload.TYPE);
+	}
+
+	/**
+	 * Sends {@code payload} to the server if it runs Iroha; a server without it would not understand the payload.
+	 */
+	public static void sendToServer(final CustomPacketPayload payload) {
+		if (serverHasIroha()) {
+			Services.PLATFORM.sendToServer(payload);
+		}
 	}
 
 	public record Serverbound<T extends CustomPacketPayload>(

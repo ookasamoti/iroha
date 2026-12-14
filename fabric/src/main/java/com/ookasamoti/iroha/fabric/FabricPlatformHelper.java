@@ -18,6 +18,11 @@ public class FabricPlatformHelper implements IPlatformHelper {
 	}
 
 	@Override
+	public boolean canSendToServer(final CustomPacketPayload.Type<?> type) {
+		return ClientPlayNetworking.canSend(type);
+	}
+
+	@Override
 	public void sendToPlayer(final ServerPlayer player, final CustomPacketPayload payload) {
 		ServerPlayNetworking.send(player, payload);
 	}

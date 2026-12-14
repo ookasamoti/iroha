@@ -8,7 +8,7 @@ import com.ookasamoti.iroha.blockbrush.item.PaletteToolItem;
 import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
-import com.ookasamoti.iroha.platform.Services;
+import com.ookasamoti.iroha.network.IrohaPayloads;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -81,7 +81,7 @@ public final class BlockBrushClient {
 			paint(minecraft, Action.PAINT);
 		} else if (!continueAction(Action.OPEN_PALETTE)) {
 			// Only once per press, vanilla keeps calling this while the button is held
-			Services.PLATFORM.sendToServer(BrushPalettePayloads.Open.INSTANCE);
+			IrohaPayloads.sendToServer(BrushPalettePayloads.Open.INSTANCE);
 		}
 
 		return 0;
@@ -93,10 +93,10 @@ public final class BlockBrushClient {
 
 	public static void pick(final Minecraft minecraft) {
 		if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-			Services.PLATFORM.sendToServer(new BrushPalettePayloads.Pick(hit.getBlockPos()));
+			IrohaPayloads.sendToServer(new BrushPalettePayloads.Pick(hit.getBlockPos()));
 		} else if (minecraft.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Display.BlockDisplay display) {
 			// A color palette's blocks are block displays, made pickable by BlockDisplayPickMixin
-			Services.PLATFORM.sendToServer(new BrushPalettePayloads.PickDisplay(display.getId()));
+			IrohaPayloads.sendToServer(new BrushPalettePayloads.PickDisplay(display.getId()));
 		}
 	}
 
@@ -116,7 +116,7 @@ public final class BlockBrushClient {
 			delta += 9;
 		}
 
-		Services.PLATFORM.sendToServer(new BrushPalettePayloads.Cycle(Integer.signum(delta)));
+		IrohaPayloads.sendToServer(new BrushPalettePayloads.Cycle(Integer.signum(delta)));
 		return false;
 	}
 
@@ -135,7 +135,7 @@ public final class BlockBrushClient {
 		}
 
 		lastPos = pos.immutable();
-		Services.PLATFORM.sendToServer(new BrushPaintPayload(lastPos, action == Action.RESTORE));
+		IrohaPayloads.sendToServer(new BrushPaintPayload(lastPos, action == Action.RESTORE));
 		LocalPlayer player = minecraft.player;
 		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
 	}
@@ -149,7 +149,7 @@ public final class BlockBrushClient {
 			return;
 		}
 
-		Services.PLATFORM.sendToServer(new BoxPlacePayload(hit));
+		IrohaPayloads.sendToServer(new BoxPlacePayload(hit));
 		LocalPlayer player = minecraft.player;
 		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
 	}
