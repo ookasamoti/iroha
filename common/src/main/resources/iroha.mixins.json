@@ -5,10 +5,12 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "BlockDisplayAccessor",
+    "BlockItemMixin",
+    "BlockStateBaseMixin",
     "BlockDisplayPickMixin",
     "DisplayAccessor",
     "SignBlockMixin",
-    "StandingAndWallBlockItemAccessor"
+    "WallHangingSignBlockMixin"
   ],
   "client": [
     "GameTestBlockHighlightRendererMixin",

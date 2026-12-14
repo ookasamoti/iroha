@@ -1,8 +1,8 @@
 package com.ookasamoti.iroha.blockbrush.item;
 
 import com.ookasamoti.iroha.Iroha;
-import com.ookasamoti.iroha.mixin.StandingAndWallBlockItemAccessor;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
+import java.lang.reflect.Method;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,16 +14,17 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.HangingSignItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -41,9 +42,12 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.ticks.LevelTickAccess;
+import net.minecraft.world.ticks.ScheduledTick;
+import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -67,10 +71,50 @@ public final class BlockBoxPlacer {
 	private static final Identifier PALETTE_BLOCK_MODEL = Iroha.id("palette_entry");
 
 	/**
-	 * Whether a Block Box placement is running, for mixins that change what happens right after a block is placed
-	 * (see SignBlockMixin). Placing only ever happens on the server thread.
+	 * Whether a Block Box placement is running, for mixins that change what happens while a block is placed (see
+	 * SignBlockMixin). Placing only ever happens on the server thread.
 	 */
 	private static boolean placing;
+
+	/**
+	 * The state remembered by the entry being placed, if any, for {@link #restore}.
+	 */
+	private static @Nullable BlockState stored;
+
+	/**
+	 * Where the block is placed, during the second placement attempt only (see {@link #survivesWithoutSupport}).
+	 */
+	private static @Nullable BlockPos relaxedPos;
+
+	/**
+	 * Whether {@link #survivesWithoutSupport} is running, so canSurvive asked from within answers as usual.
+	 */
+	private static boolean checking;
+
+	/**
+	 * Where the last attempt placed, or tried to place, its block.
+	 */
+	private static BlockPos placedPos = BlockPos.ZERO;
+
+	private static final RandomSource RANDOM = RandomSource.create();
+
+	/**
+	 * Whether a block class reacts to neighbour changes in neighborChanged, not only in updateShape.
+	 */
+	private static final ClassValue<Boolean> CHECKS_NEIGHBOURS = new ClassValue<>() {
+		@Override
+		protected Boolean computeValue(final Class<?> type) {
+			for (Class<?> current = type; current != null && current != BlockBehaviour.class; current = current.getSuperclass()) {
+				for (Method method : current.getDeclaredMethods()) {
+					if (method.getName().equals("neighborChanged")) {
+						return true;
+					}
+				}
+			}
+
+			return false;
+		}
+	};
 
 	private BlockBoxPlacer() {
 	}
@@ -124,15 +168,27 @@ public final class BlockBoxPlacer {
 	}
 
 	/**
-	 * Places {@code selected} against the clicked face like using it would, then applies its remembered state.
+	 * Places {@code selected} against the clicked face like using it would, in its remembered state. When that places
+	 * nothing, tries once more, letting the block go wherever it would stay (see {@link #survivesWithoutSupport}).
 	 */
 	static void place(final ServerPlayer player, final BlockHitResult hit, final ItemStack selected) {
 		placing = true;
+		stored = selected.get(IrohaDataComponents.PALETTE_STATE);
 		try {
 			placeSelected(player, hit, selected);
 		} finally {
 			placing = false;
+			stored = null;
 		}
+	}
+
+	/**
+	 * Applies the remembered state of the entry being placed to {@code placementState}, the state its item is about
+	 * to place: everything but how it is placed is taken from the remembered state. Called by BlockItemMixin; returns
+	 * {@code placementState} itself when no Block Box placement is running or nothing is remembered.
+	 */
+	public static BlockState restore(final BlockState placementState) {
+		return placing && stored != null ? copyKept(stored, placementState) : placementState;
 	}
 
 	/**
@@ -143,44 +199,47 @@ public final class BlockBoxPlacer {
 	}
 
 	private static void placeSelected(final ServerPlayer player, final BlockHitResult hit, final ItemStack selected) {
-		BlockState stored = selected.get(IrohaDataComponents.PALETTE_STATE);
-		// A copy each time, so nothing is ever used up
-		BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, selected.copy(), hit);
-		BlockState placed = null;
-		// BlockItem plays the sound for everyone but the player itself; when placing ourselves, we do that part too
-		boolean soundForOthers = true;
-		if (stored != null && !(stored.getBlock().asItem() instanceof BlockItem)) {
-			placed = placeWithoutItem(player, context, stored);
-		} else if (selected.getItem() instanceof BlockItem blockItem) {
-			placed = placeWithItem(context, blockItem, stored);
-			soundForOthers = false;
-			if (placed == null && blockItem instanceof HangingSignItem) {
-				placed = placeFreeWallHangingSign(player, context, blockItem, stored);
-				soundForOthers = true;
+		BlockState placed = attempt(player, hit, selected);
+		if (placed == null) {
+			// Nothing placed: try again, now letting the block go anywhere it would stay
+			relaxedPos = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, selected, hit).getClickedPos();
+			try {
+				placed = attempt(player, hit, selected);
+			} finally {
+				relaxedPos = null;
 			}
 		}
 
 		if (placed != null) {
-			playPlaceSound(player, context.getClickedPos(), placed, soundForOthers);
+			// BlockItem plays the sound for everyone but the player itself; when placing ourselves, we do that part too
+			boolean withItem = stored == null || stored.getBlock().asItem() instanceof BlockItem;
+			playPlaceSound(player, placedPos, placed, !withItem);
 		}
 	}
 
-	private static @Nullable BlockState placeWithItem(final BlockPlaceContext context, final BlockItem blockItem, final @Nullable BlockState stored) {
+	private static @Nullable BlockState attempt(final ServerPlayer player, final BlockHitResult hit, final ItemStack selected) {
+		// A copy each time, so nothing is ever used up
+		BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, selected.copy(), hit);
+		placedPos = context.getClickedPos();
+		if (stored != null && !(stored.getBlock().asItem() instanceof BlockItem)) {
+			return placeWithoutItem(player, context, stored);
+		}
+
+		return selected.getItem() instanceof BlockItem blockItem ? placeWithItem(context, blockItem) : null;
+	}
+
+	/**
+	 * Places the entry with its item, like using it would. The remembered state goes in through BlockItemMixin, so
+	 * BlockItem#place sets the final state once and everything after it (block entity data, setPlacedBy, the sound)
+	 * sees that state.
+	 */
+	private static @Nullable BlockState placeWithItem(final BlockPlaceContext context, final BlockItem blockItem) {
 		if (!blockItem.place(context).consumesAction()) {
 			return null;
 		}
 
-		ServerLevel level = (ServerLevel) context.getLevel();
-		BlockPos pos = context.getClickedPos();
-		BlockState placed = level.getBlockState(pos);
-		if (stored != null) {
-			BlockState restored = Block.updateFromNeighbourShapes(copyKept(stored, placed), level, pos);
-			if (restored != placed && level.setBlock(pos, restored, Block.UPDATE_ALL)) {
-				placed = restored;
-			}
-		}
-
-		return placed;
+		placedPos = context.getClickedPos();
+		return context.getLevel().getBlockState(placedPos);
 	}
 
 	/**
@@ -193,36 +252,6 @@ public final class BlockBoxPlacer {
 
 		BlockState state = stored.getBlock().getStateForPlacement(context);
 		return state == null ? null : placeState(player, context, copyKept(stored, state));
-	}
-
-	/**
-	 * A wall hanging sign can stay where it is with nothing on either side of it (it has no survival check), but its
-	 * item only places one next to a block or another wall hanging sign to hang from (WallHangingSignBlock#canPlace).
-	 * When the item placed nothing, the Block Box places the wall hanging sign anyway, facing the way the item would
-	 * have turned it: the first horizontal direction the player looks along, apart from the clicked face's axis.
-	 */
-	private static @Nullable BlockState placeFreeWallHangingSign(
-		final ServerPlayer player, final BlockPlaceContext context, final BlockItem item, final @Nullable BlockState stored
-	) {
-		if (!(((StandingAndWallBlockItemAccessor) item).iroha$getWallBlock() instanceof WallHangingSignBlock wallSign)) {
-			return null;
-		}
-
-		BlockPlaceContext placeContext = item.updatePlacementContext(context);
-		if (placeContext == null || !placeContext.canPlace()) {
-			return null;
-		}
-
-		for (Direction direction : placeContext.getNearestLookingDirections()) {
-			if (direction.getAxis().isHorizontal() && !direction.getAxis().test(placeContext.getClickedFace())) {
-				BlockState state = wallSign.defaultBlockState()
-					.setValue(WallHangingSignBlock.FACING, direction.getOpposite())
-					.setValue(WallHangingSignBlock.WATERLOGGED, placeContext.getLevel().getFluidState(placeContext.getClickedPos()).is(Fluids.WATER));
-				return placeState(player, placeContext, stored == null ? state : copyKept(stored, state));
-			}
-		}
-
-		return null;
 	}
 
 	/**
@@ -245,6 +274,89 @@ public final class BlockBoxPlacer {
 		state.getBlock().setPlacedBy(level, pos, state, player, context.getItemInHand());
 		level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(player, state));
 		return state;
+	}
+
+	/**
+	 * Whether {@code state} would stay at {@code pos} once placed, for the second placement attempt, where this
+	 * stands in for the checks that decide whether a block may be placed (canSurvive, and a wall hanging sign's
+	 * canPlace). Some blocks are placed only where they could hang or stand, but never check that again: a candle
+	 * stays when the block below it goes, and a wall hanging sign can hang between two others or from nothing at all.
+	 * <p>
+	 * A block checks whether it stays when a neighbour changes, in updateShape, which turns it into air (or schedules
+	 * a tick that breaks it), or in neighborChanged. So the state stays if updateShape against each of the current
+	 * neighbours leaves it as it is and schedules no block tick. Blocks with a neighborChanged of their own (rails,
+	 * repeaters) cannot be tried without changing the world, so they are never placed this way.
+	 */
+	public static boolean survivesWithoutSupport(final BlockState state, final LevelReader level, final BlockPos pos) {
+		if (checking || !pos.equals(relaxedPos) || CHECKS_NEIGHBOURS.get(state.getBlock().getClass())) {
+			return false;
+		}
+
+		// updateShape asks canSurvive itself, which must answer as usual then
+		checking = true;
+		try {
+			TickRecorder ticks = new TickRecorder();
+			for (Direction direction : Direction.values()) {
+				BlockPos neighbourPos = pos.relative(direction);
+				if (state.updateShape(level, ticks, pos, direction, neighbourPos, level.getBlockState(neighbourPos), RANDOM) != state) {
+					return false;
+				}
+			}
+
+			return !ticks.blockTickScheduled;
+		} finally {
+			checking = false;
+		}
+	}
+
+	/**
+	 * Takes the ticks updateShape schedules instead of scheduling them, noting whether any is a block tick.
+	 */
+	private static final class TickRecorder implements ScheduledTickAccess {
+		private boolean blockTickScheduled;
+
+		@Override
+		public <T> ScheduledTick<T> createTick(final BlockPos pos, final T type, final int tickDelay, final TickPriority priority) {
+			return new ScheduledTick<>(type, pos, tickDelay, priority, 0L);
+		}
+
+		@Override
+		public <T> ScheduledTick<T> createTick(final BlockPos pos, final T type, final int tickDelay) {
+			return this.createTick(pos, type, tickDelay, TickPriority.NORMAL);
+		}
+
+		@Override
+		public LevelTickAccess<Block> getBlockTicks() {
+			return new Ticks<>(() -> this.blockTickScheduled = true);
+		}
+
+		@Override
+		public LevelTickAccess<Fluid> getFluidTicks() {
+			return new Ticks<>(() -> {
+			});
+		}
+
+		private record Ticks<T>(Runnable onSchedule) implements LevelTickAccess<T> {
+			@Override
+			public void schedule(final ScheduledTick<T> tick) {
+				this.onSchedule.run();
+			}
+
+			@Override
+			public boolean hasScheduledTick(final BlockPos pos, final T type) {
+				return false;
+			}
+
+			@Override
+			public boolean willTickThisTick(final BlockPos pos, final T type) {
+				return false;
+			}
+
+			@Override
+			public int count() {
+				return 0;
+			}
+		}
 	}
 
 	/**
