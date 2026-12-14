@@ -6,6 +6,7 @@ import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -18,6 +19,12 @@ public final class IrohaDataComponents {
 	public static DataComponentType<BlockState> PALETTE_STATE;
 
 	public static DataComponentType<PainterSettings> PAINTER_SETTINGS;
+
+	/**
+	 * Marks a palette entry carried on the cursor in a ghost slot menu (see GhostEntryMenu), which must never become a
+	 * real item.
+	 */
+	public static DataComponentType<Unit> GHOST_ENTRY;
 
 	private IrohaDataComponents() {
 	}
@@ -32,6 +39,11 @@ public final class IrohaDataComponents {
 			BuiltInRegistries.DATA_COMPONENT_TYPE,
 			Iroha.id("painter_settings"),
 			DataComponentType.<PainterSettings>builder().persistent(PainterSettings.CODEC).networkSynchronized(PainterSettings.STREAM_CODEC).build()
+		);
+		GHOST_ENTRY = IrohaRegistration.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE,
+			Iroha.id("ghost_entry"),
+			DataComponentType.<Unit>builder().persistent(Unit.CODEC).networkSynchronized(Unit.STREAM_CODEC).build()
 		);
 		PALETTE_STATE = IrohaRegistration.register(
 			BuiltInRegistries.DATA_COMPONENT_TYPE,

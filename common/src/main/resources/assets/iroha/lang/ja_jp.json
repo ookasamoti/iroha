@@ -5,7 +5,7 @@
   "item.iroha.block_brush.palette_full": "パレットが満杯です",
   "key.category.iroha.block_brush": "ブロックブラシ/ブロックボックス/ブロックペインター",
   "key.iroha.block_brush_palette": "パレット (+右クリック/ホイール)",
-  "key.iroha.block_painter_radius": "ペインターの半径 (+右/左クリック)",
+  "key.iroha.block_painter_radius": "ペインターの半径 (+ホイール)",
   "block.iroha.palette_block": "パレットブロック",
   "iroha.palette_block.status.generated": "このブロックの上にカラーパレットを生成済みです。",
   "iroha.palette_block.status.none": "カラーパレットはまだありません。このブロックの上に生成できます。",

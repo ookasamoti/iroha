@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockbrush.client.screen;
 
+import com.ookasamoti.iroha.menu.GhostEntryScreens;
 import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,6 +9,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 
 /**
@@ -39,5 +41,15 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 		graphics.fill(x, y + 17, x + 18, y + 18, SELECTION_COLOR);
 		graphics.fill(x, y + 1, x + 1, y + 17, SELECTION_COLOR);
 		graphics.fill(x + 17, y + 1, x + 18, y + 17, SELECTION_COLOR);
+	}
+
+	/**
+	 * Hotkey + click on a ghost slot selects it; any other click moves entries (see GhostEntryMenu).
+	 */
+	@Override
+	protected void slotClicked(final Slot slot, final int slotId, final int buttonNum, final ContainerInput containerInput) {
+		if (!GhostEntryScreens.selectWithHotkey(this.minecraft, this.menu, slot, containerInput)) {
+			super.slotClicked(slot, slotId, buttonNum, containerInput);
+		}
 	}
 }

@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockpainter.client;
 
+import com.ookasamoti.iroha.menu.GhostEntryScreens;
 import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import com.ookasamoti.iroha.blockpainter.menu.BlockPainterMenu;
@@ -27,6 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -325,6 +327,16 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		@Override
 		protected void applyValue() {
 			this.onChange.accept(this.intValue());
+		}
+	}
+
+	/**
+	 * Hotkey + click on a ghost slot selects it; any other click moves entries (see GhostEntryMenu).
+	 */
+	@Override
+	protected void slotClicked(final Slot slot, final int slotId, final int buttonNum, final ContainerInput containerInput) {
+		if (!GhostEntryScreens.selectWithHotkey(this.minecraft, this.menu, slot, containerInput)) {
+			super.slotClicked(slot, slotId, buttonNum, containerInput);
 		}
 	}
 }

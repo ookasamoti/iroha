@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  *   <li>right click undoes the last paint</li>
  *   <li>pick block registers the looked at block in the first empty row</li>
  *   <li>the palette hotkey (shared with the Block Brush) + right click opens the menu, + wheel moves the selected row</li>
- *   <li>the radius hotkey + right click widens the radius by 1, + left click narrows it by 1</li>
+ *   <li>the radius hotkey + wheel widens (up) or narrows (down) the radius by 1</li>
  * </ul>
  */
 public final class BlockPainterClient {
@@ -70,8 +70,6 @@ public final class BlockPainterClient {
 
 		if (BlockBrushClient.PALETTE_KEY.isDown()) {
 			IrohaPayloads.sendToServer(PainterPayloads.Open.INSTANCE);
-		} else if (RADIUS_KEY.isDown()) {
-			IrohaPayloads.sendToServer(new PainterPayloads.Radius(1));
 		} else {
 			IrohaPayloads.sendToServer(PainterPayloads.Undo.INSTANCE);
 			swing(minecraft.player);
@@ -84,11 +82,6 @@ public final class BlockPainterClient {
 	 * Handles attack (left click) being pressed.
 	 */
 	public static void attack(final Minecraft minecraft) {
-		if (RADIUS_KEY.isDown()) {
-			IrohaPayloads.sendToServer(new PainterPayloads.Radius(-1));
-			return;
-		}
-
 		path = new ArrayList<>();
 		extendPath(minecraft);
 	}
@@ -132,11 +125,23 @@ public final class BlockPainterClient {
 	}
 
 	/**
-	 * Hotkey + wheel moves the selected row instead of the hotbar. Returns whether vanilla may still scroll the hotbar.
+	 * Palette hotkey + wheel moves the selected row, radius hotkey + wheel changes the radius, instead of scrolling
+	 * the hotbar. {@code direction} follows the hotbar: -1 for the wheel turned up. Returns whether vanilla may still
+	 * scroll the hotbar.
 	 */
 	public static boolean onHotbarScroll(final int direction) {
 		LocalPlayer player = Minecraft.getInstance().player;
-		if (!isHoldingPainter(player) || !BlockBrushClient.PALETTE_KEY.isDown()) {
+		if (!isHoldingPainter(player)) {
+			return true;
+		}
+
+		if (RADIUS_KEY.isDown()) {
+			// Up widens
+			IrohaPayloads.sendToServer(new PainterPayloads.Radius(-direction));
+			return false;
+		}
+
+		if (!BlockBrushClient.PALETTE_KEY.isDown()) {
 			return true;
 		}
 

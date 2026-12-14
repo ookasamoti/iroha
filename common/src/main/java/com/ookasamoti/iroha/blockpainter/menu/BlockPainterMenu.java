@@ -2,25 +2,24 @@ package com.ookasamoti.iroha.blockpainter.menu;
 
 import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
+import com.ookasamoti.iroha.menu.GhostEntryMenu;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Edits a Block Painter's blocks: the rows of each pattern, of which only the current pattern's are shown, and the
- * target list. Like the Block Brush's palette they are ghost slots: clicking one with a block copies it in, clicking
- * a row with an empty cursor selects it and the drop key clears it. The widgets of the menu (radius, pattern,
+ * target list. Like the Block Brush's palette they are ghost slots (see {@link GhostEntryMenu}): entries move
+ * between them like items, a block from the inventory is copied in, hotkey + click selects a row and the drop key
+ * clears a slot. The widgets of the menu (radius, pattern,
  * weights, ...) are not slots; the screen sends them on its own (see BlockPainterScreen).
  */
-public class BlockPainterMenu extends AbstractContainerMenu {
+public class BlockPainterMenu extends GhostEntryMenu {
 	/**
 	 * Where the rows start, and how far apart they are, in the screen's coordinates.
 	 */
@@ -61,7 +60,7 @@ public class BlockPainterMenu extends AbstractContainerMenu {
 		}
 
 		for (int target = 0; target < PainterSettings.TARGETS; target++) {
-			this.addSlot(new GhostSlot(blocks, PainterSettings.TARGET_SLOT + target, TARGET_X + target * 18, TARGET_Y));
+			this.addSlot(new GhostEntryMenu.GhostSlot(blocks, PainterSettings.TARGET_SLOT + target, TARGET_X + target * 18, TARGET_Y));
 		}
 
 		this.addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
@@ -76,55 +75,25 @@ public class BlockPainterMenu extends AbstractContainerMenu {
 	}
 
 	@Override
-	public void clicked(final int slotIndex, final int buttonNum, final ContainerInput containerInput, final Player player) {
-		if (slotIndex >= 0 && slotIndex < PainterSettings.SLOTS) {
-			this.clickBlock(this.slots.get(slotIndex), buttonNum, containerInput, player);
-			return;
-		}
-
-		if (this.isPainterSlot(slotIndex, player) || containerInput == ContainerInput.SWAP && buttonNum == player.getInventory().getSelectedSlot()) {
-			return;
-		}
-
-		if (containerInput == ContainerInput.QUICK_MOVE && slotIndex >= 0) {
-			this.addToRows(this.slots.get(slotIndex).getItem());
-			return;
-		}
-
-		super.clicked(slotIndex, buttonNum, containerInput, player);
+	protected int ghostSlots() {
+		return PainterSettings.SLOTS;
 	}
 
-	private void clickBlock(final Slot slot, final int buttonNum, final ContainerInput containerInput, final Player player) {
-		if (!slot.isActive()) {
-			return;
-		}
+	@Override
+	protected boolean accepts(final int slot, final ItemStack stack) {
+		return PainterSettings.accepts(stack);
+	}
 
-		switch (containerInput) {
-			case THROW -> slot.set(ItemStack.EMPTY);
-			case PICKUP, QUICK_MOVE -> {
-				ItemStack carried = this.getCarried();
-				if (PainterSettings.accepts(carried)) {
-					slot.set(new ItemStack(carried.getItem()));
-				} else if (carried.isEmpty() && slot.hasItem()) {
-					this.select(slot.getContainerSlot());
-				}
-			}
-			// Number keys copy the block from that hotbar slot (or the off hand) into the hovered slot
-			case SWAP -> {
-				ItemStack source = player.getInventory().getItem(buttonNum);
-				if (PainterSettings.accepts(source)) {
-					slot.set(new ItemStack(source.getItem()));
-				}
-			}
-			default -> {
-			}
-		}
+	@Override
+	protected ItemStack entryOf(final ItemStack stack) {
+		return new ItemStack(stack.getItem());
 	}
 
 	/**
 	 * Shift click in the inventory: copies the block into the first empty row of the current pattern.
 	 */
-	private void addToRows(final ItemStack stack) {
+	@Override
+	protected void quickAdd(final ItemStack stack) {
 		if (!PainterSettings.accepts(stack)) {
 			return;
 		}
@@ -138,7 +107,8 @@ public class BlockPainterMenu extends AbstractContainerMenu {
 		}
 	}
 
-	private void select(final int slot) {
+	@Override
+	protected void select(final int slot) {
 		if (this.painter != null) {
 			// The gradient keeps its direction; only the wheel turns it
 			PainterSettings settings = PainterSettings.of(this.painter);
@@ -146,56 +116,15 @@ public class BlockPainterMenu extends AbstractContainerMenu {
 		}
 	}
 
-	private boolean isPainterSlot(final int slotIndex, final Player player) {
-		if (slotIndex < 0 || slotIndex >= this.slots.size()) {
-			return false;
-		}
-
-		Slot slot = this.slots.get(slotIndex);
-		return slot.container == player.getInventory() && slot.getContainerSlot() == player.getInventory().getSelectedSlot();
-	}
-
-	@Override
-	public boolean canTakeItemForPickAll(final ItemStack carried, final Slot target) {
-		return !(target instanceof GhostSlot) && super.canTakeItemForPickAll(carried, target);
-	}
-
-	@Override
-	public boolean canDragTo(final Slot slot) {
-		return !(slot instanceof GhostSlot) && super.canDragTo(slot);
-	}
-
-	@Override
-	public ItemStack quickMoveStack(final Player player, final int slotIndex) {
-		// Shift clicks are handled in clicked(), nothing ever moves between the painter and the inventory
-		return ItemStack.EMPTY;
-	}
-
 	@Override
 	public boolean stillValid(final Player player) {
 		return this.painter == null || player.getMainHandItem() == this.painter;
 	}
 
-	private class GhostSlot extends Slot {
-		GhostSlot(final Container container, final int slot, final int x, final int y) {
-			super(container, slot, x, y);
-		}
-
-		@Override
-		public boolean mayPlace(final ItemStack itemStack) {
-			return false;
-		}
-
-		@Override
-		public boolean mayPickup(final Player player) {
-			return false;
-		}
-	}
-
 	/**
 	 * A pattern row, shown only while its pattern is the current one.
 	 */
-	private class RowSlot extends GhostSlot {
+	private class RowSlot extends GhostEntryMenu.GhostSlot {
 		private final PainterPattern pattern;
 
 		RowSlot(final Container container, final int slot, final int x, final int y, final PainterPattern pattern) {

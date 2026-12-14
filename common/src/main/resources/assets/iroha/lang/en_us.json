@@ -5,7 +5,7 @@
   "item.iroha.block_brush.palette_full": "The palette is full",
   "key.category.iroha.block_brush": "Block Brush / Block Box / Block Painter",
   "key.iroha.block_brush_palette": "Palette (+ Right Click / Scroll)",
-  "key.iroha.block_painter_radius": "Painter Radius (+ Right/Left Click)",
+  "key.iroha.block_painter_radius": "Painter Radius (+ Wheel)",
   "block.iroha.palette_block": "Palette Block",
   "iroha.palette_block.status.generated": "A color palette is generated above this block.",
   "iroha.palette_block.status.none": "No color palette yet. Generate one above this block.",

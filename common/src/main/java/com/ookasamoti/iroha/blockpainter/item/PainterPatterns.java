@@ -1,14 +1,17 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
@@ -91,6 +94,10 @@ public final class PainterPatterns {
 	 * never moves to a band further out: the new gradient still starts from the selected row at full strength, but
 	 * where an existing gradient is nearer its start, that stays as it is, so the two merge instead of the new one
 	 * painting its outer bands over the old one.
+	 * <p>
+	 * Then the bands are tidied (see {@link #separate}, {@link #twist}, {@link #removeDots}): blocks two or more bands
+	 * apart never share a face, straight stretches of a boundary now and then get a diagonal twist, and a lone block
+	 * touching nothing of its band, not even at a corner, joins its surroundings.
 	 */
 	private static Map<BlockPos, Block> gradient(
 		final PainterSettings settings, final Map<BlockPos, Double> distances, final List<BlockPos> targets,
@@ -106,31 +113,285 @@ public final class PainterPatterns {
 		double radius = settings.options().radius() + 0.5;
 		double noise = settings.options().noise();
 		boolean blend = settings.options().blend();
+		// Every target's band; ideals only for the blocks being painted (not those Blend keeps): their band without noise
+		Map<BlockPos, Integer> bands = new HashMap<>();
+		Map<BlockPos, Integer> ideals = new HashMap<>();
 		for (BlockPos pos : targets) {
-			double distance = distances.get(pos) + (noise == 0 ? 0.0 : (random.nextDouble() * 2.0 - 1.0) * noise);
-			double reached = Math.clamp(distance / radius, 0.0, 1.0) * total;
-			int band = rows.size() - 1;
-			int sum = 0;
-			for (int index = 0; index < rows.size(); index++) {
-				sum += rows.get(index).weight();
-				if (reached < sum) {
-					band = index;
-					break;
-				}
-			}
-
+			double distance = distances.get(pos);
+			int ideal = bandAt(rows, total, distance / radius);
+			int band = noise == 0.0 ? ideal : bandAt(rows, total, (distance + (random.nextDouble() * 2.0 - 1.0) * noise) / radius);
 			if (blend) {
 				int existing = bandOf(rows, current.apply(pos));
 				if (existing >= 0 && existing < band) {
+					bands.put(pos, existing);
 					continue;
 				}
 			}
 
-			result.put(pos, rows.get(band).block());
+			bands.put(pos, band);
+			ideals.put(pos, ideal);
+		}
+
+		separate(bands, ideals);
+		if (noise > 0.0) {
+			twist(targets, bands, ideals, random, Math.min(TWIST_CHANCE_CAP, noise * TWIST_CHANCE_PER_NOISE));
+		}
+
+		removeDots(targets, bands, ideals);
+		for (BlockPos pos : targets) {
+			if (ideals.containsKey(pos)) {
+				result.put(pos, rows.get(bands.get(pos)).block());
+			}
 		}
 
 		return result;
 	}
+
+	/**
+	 * Chance, per block of noise, that a straight stretch of a boundary is twisted, and the most it can be.
+	 */
+	private static final double TWIST_CHANCE_PER_NOISE = 0.1;
+	private static final double TWIST_CHANCE_CAP = 0.25;
+
+	/**
+	 * The band reached {@code fraction} of the way out (0 at the path, 1 at the radius).
+	 */
+	private static int bandAt(final List<Row> rows, final int total, final double fraction) {
+		double reached = Math.clamp(fraction, 0.0, 1.0) * total;
+		int sum = 0;
+		for (int index = 0; index < rows.size(); index++) {
+			sum += rows.get(index).weight();
+			if (reached < sum) {
+				return index;
+			}
+		}
+
+		return rows.size() - 1;
+	}
+
+	/**
+	 * Moves blocks until no two that share a face are two or more bands apart. First only towards their own band
+	 * without noise, which undoes just the noise that caused it and must end, as every move takes one step of noise
+	 * away; what is left (a band thinner than a block, or Blend keeping an old gradient next to the new one) is solved
+	 * by moving the further-out block in, which ends too, as bands only go down.
+	 */
+	private static void separate(final Map<BlockPos, Integer> bands, final Map<BlockPos, Integer> ideals) {
+		for (boolean towardsIdeal : new boolean[] {true, false}) {
+			ArrayDeque<BlockPos> queue = new ArrayDeque<>(ideals.keySet());
+			while (!queue.isEmpty()) {
+				BlockPos pos = queue.poll();
+				for (Direction direction : Direction.values()) {
+					BlockPos neighbor = pos.relative(direction);
+					Integer other = bands.get(neighbor);
+					int band = bands.get(pos);
+					if (other == null || Math.abs(band - other) < 2) {
+						continue;
+					}
+
+					BlockPos outer = band > other ? pos : neighbor;
+					BlockPos inner = band > other ? neighbor : pos;
+					BlockPos moved;
+					int step;
+					if (towardsIdeal) {
+						int outerNoise = ideals.containsKey(outer) ? bands.get(outer) - ideals.get(outer) : 0;
+						int innerNoise = ideals.containsKey(inner) ? ideals.get(inner) - bands.get(inner) : 0;
+						if (outerNoise <= 0 && innerNoise <= 0) {
+							continue;
+						}
+
+						moved = outerNoise >= innerNoise ? outer : inner;
+						step = moved == outer ? -1 : 1;
+					} else {
+						if (!ideals.containsKey(outer)) {
+							continue;
+						}
+
+						moved = outer;
+						step = -1;
+					}
+
+					bands.put(moved, bands.get(moved) + step);
+					queue.add(pos);
+					queue.add(neighbor);
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Now and then, where a boundary between two neighbouring bands runs straight (three blocks along it), pushes one
+	 * block across it and dents the other side two blocks wide, so the pushed block touches its own band at one
+	 * corner only:
+	 * <pre>
+	 * bbbbb      bbbbb
+	 * bbbbb  ->  bbabb
+	 * aaaaa      abbaa
+	 * aaaaa      aaaaa
+	 * </pre>
+	 * so the boundary stops looking ruled. Never next to another twist, never where it would put two bands two apart
+	 * face to face.
+	 */
+	private static void twist(
+		final List<BlockPos> targets, final Map<BlockPos, Integer> bands, final Map<BlockPos, Integer> ideals,
+		final RandomSource random, final double chance
+	) {
+		Set<BlockPos> used = new HashSet<>();
+		for (BlockPos pos : targets) {
+			if (!ideals.containsKey(pos) || used.contains(pos)) {
+				continue;
+			}
+
+			int band = bands.get(pos);
+			for (Direction direction : Direction.values()) {
+				BlockPos across = pos.relative(direction);
+				Integer other = bands.get(across);
+				if (other == null || Math.abs(other - band) != 1 || !ideals.containsKey(across) || used.contains(across)) {
+					continue;
+				}
+
+				Direction.@Nullable Axis along = straightAxis(bands, pos, across, direction, band, other);
+				if (along == null || random.nextDouble() >= chance) {
+					continue;
+				}
+
+				// The dent: pos and the block beside it go over to the other band, the block across comes to this one
+				BlockPos beside = pos.relative(Direction.fromAxisAndDirection(along, random.nextBoolean() ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE));
+				if (!ideals.containsKey(beside) || used.contains(beside) || !fits(bands, pos, across, other)
+					|| !fits(bands, beside, pos, other) || !fits(bands, across, pos, band)) {
+					continue;
+				}
+
+				bands.put(pos, other);
+				bands.put(beside, other);
+				bands.put(across, band);
+				if (faceTouches(bands, across) != 0 || cornerTouches(bands, across) != 1) {
+					bands.put(pos, band);
+					bands.put(beside, band);
+					bands.put(across, other);
+					continue;
+				}
+
+				for (BlockPos twisted : List.of(pos, beside, across)) {
+					used.add(twisted);
+					for (Direction side : Direction.values()) {
+						used.add(twisted.relative(side));
+					}
+				}
+
+				break;
+			}
+		}
+	}
+
+	/**
+	 * The axis along which the boundary between {@code pos} and {@code across} runs straight (the blocks on both
+	 * sides of each are in the same band as it), or null.
+	 */
+	private static Direction.@Nullable Axis straightAxis(
+		final Map<BlockPos, Integer> bands, final BlockPos pos, final BlockPos across, final Direction direction,
+		final int band, final int other
+	) {
+		for (Direction.Axis axis : Direction.Axis.values()) {
+			if (axis == direction.getAxis()) {
+				continue;
+			}
+
+			boolean straight = true;
+			for (Direction side : new Direction[] {Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE), Direction.fromAxisAndDirection(axis, Direction.AxisDirection.NEGATIVE)}) {
+				straight &= Integer.valueOf(band).equals(bands.get(pos.relative(side))) && Integer.valueOf(other).equals(bands.get(across.relative(side)));
+			}
+
+			if (straight) {
+				return axis;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * How many blocks of its own band share a face with {@code pos}.
+	 */
+	private static int faceTouches(final Map<BlockPos, Integer> bands, final BlockPos pos) {
+		int touches = 0;
+		for (Direction direction : Direction.values()) {
+			if (bands.get(pos).equals(bands.get(pos.relative(direction)))) {
+				touches++;
+			}
+		}
+
+		return touches;
+	}
+
+	/**
+	 * How many blocks of its own band touch {@code pos} only at an edge or a corner.
+	 */
+	private static int cornerTouches(final Map<BlockPos, Integer> bands, final BlockPos pos) {
+		int touches = 0;
+		for (BlockPos neighbor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+			if (neighbor.distManhattan(pos) >= 2 && bands.get(pos).equals(bands.get(neighbor))) {
+				touches++;
+			}
+		}
+
+		return touches;
+	}
+
+	/**
+	 * Whether {@code pos} could take {@code band} with no face neighbour but {@code except} two or more bands away.
+	 */
+	private static boolean fits(final Map<BlockPos, Integer> bands, final BlockPos pos, final BlockPos except, final int band) {
+		for (Direction direction : Direction.values()) {
+			BlockPos neighbor = pos.relative(direction);
+			Integer other = bands.get(neighbor);
+			if (other != null && !neighbor.equals(except) && Math.abs(other - band) >= 2) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * A block sharing no face with its band either touches it at exactly one corner, as {@link #twist} leaves it, or
+	 * takes the band most of its surroundings have (of those it fits): a block alone, or one hanging between two or
+	 * more corners, looks like a stray. A few rounds, as a change can leave a neighbour stray.
+	 */
+	private static void removeDots(final List<BlockPos> targets, final Map<BlockPos, Integer> bands, final Map<BlockPos, Integer> ideals) {
+		for (int round = 0; round < DOT_ROUNDS; round++) {
+			boolean changed = false;
+			for (BlockPos pos : targets) {
+				if (!ideals.containsKey(pos) || faceTouches(bands, pos) > 0 || cornerTouches(bands, pos) == 1) {
+					continue;
+				}
+
+				int band = bands.get(pos);
+				Map<Integer, Integer> around = new HashMap<>();
+				for (BlockPos neighbor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+					Integer other = bands.get(neighbor);
+					if (other != null && other != band) {
+						around.merge(other, 1, Integer::sum);
+					}
+				}
+
+				Optional<Integer> chosen = around.entrySet().stream()
+					.filter(entry -> fits(bands, pos, pos, entry.getKey()))
+					.max(Map.Entry.<Integer, Integer>comparingByValue().thenComparing(entry -> -Math.abs(entry.getKey() - ideals.get(pos))))
+					.map(Map.Entry::getKey);
+				if (chosen.isPresent()) {
+					bands.put(pos, chosen.get());
+					changed = true;
+				}
+			}
+
+			if (!changed) {
+				return;
+			}
+		}
+	}
+
+	private static final int DOT_ROUNDS = 3;
 
 	private static Map<BlockPos, Block> random(final PainterSettings settings, final List<BlockPos> targets, final RandomSource random) {
 		List<Row> rows = rows(settings, PainterPattern.RANDOM.firstSlot(), 1);

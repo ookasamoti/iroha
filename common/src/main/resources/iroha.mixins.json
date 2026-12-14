@@ -17,6 +17,7 @@
     "GuiGraphicsExtractorMixin",
     "GuiItemRenderStateMixin",
     "GuiRendererMixin",
+    "KeyMappingAccessor",
     "MinecraftMixin",
     "MouseHandlerMixin",
     "SpriteContentsAccessor"
