@@ -50,6 +50,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Item model type {@code kasuri:block_state}: draws the block state remembered by a Block Box palette entry with its
  * block model, held like a block item, so a potted plant or an unlit campfire looks like what will be placed.
+ * In the hand the model is raised so its vertical middle sits at the block's middle: low blocks such as candles and
+ * campfires would otherwise sit at the bottom of the held cube, mostly below the screen in first person.
  */
 public class BlockStateItemModel implements ItemModel {
 	/**
@@ -100,8 +102,11 @@ public class BlockStateItemModel implements ItemModel {
 
 		output.appendModelIdentityElement(this);
 		output.appendModelIdentityElement(state);
+		Matrix4fc transform = isHeld(displayContext) && baked.handOffset() != 0.0F
+			? new Matrix4f(this.transformation).translate(0.0F, baked.handOffset(), 0.0F)
+			: this.transformation;
 		if (!baked.quads().isEmpty()) {
-			ItemStackRenderState.LayerRenderState layer = this.newLayer(output, baked, displayContext);
+			ItemStackRenderState.LayerRenderState layer = this.newLayer(output, baked, displayContext, transform);
 			for (int tint : baked.tints()) {
 				layer.tintLayers().add(tint);
 			}
@@ -110,7 +115,7 @@ public class BlockStateItemModel implements ItemModel {
 		}
 
 		if (!baked.shaded().quads().isEmpty()) {
-			this.newLayer(output, baked, displayContext).setupSpecialModel(ShadedQuadRenderer.INSTANCE, baked.shaded());
+			this.newLayer(output, baked, displayContext, transform).setupSpecialModel(ShadedQuadRenderer.INSTANCE, baked.shaded());
 		}
 
 		if (baked.model().hasMaterialFlag(BakedQuad.FLAG_ANIMATED)) {
@@ -131,10 +136,21 @@ public class BlockStateItemModel implements ItemModel {
 		return property.getName(state.getValue(property));
 	}
 
-	private ItemStackRenderState.LayerRenderState newLayer(final ItemStackRenderState output, final Baked baked, final ItemDisplayContext displayContext) {
+	/**
+	 * Whether the item is drawn in a hand, in first or third person.
+	 */
+	private static boolean isHeld(final ItemDisplayContext displayContext) {
+		return displayContext.firstPerson()
+			|| displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
+			|| displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+	}
+
+	private ItemStackRenderState.LayerRenderState newLayer(
+		final ItemStackRenderState output, final Baked baked, final ItemDisplayContext displayContext, final Matrix4fc transform
+	) {
 		ItemStackRenderState.LayerRenderState layer = output.newLayer();
 		layer.setExtents(baked.extents());
-		layer.setLocalTransform(this.transformation);
+		layer.setLocalTransform(transform);
 		layer.setUsesBlockLight(this.usesBlockLight);
 		layer.setParticleMaterial(baked.model().particleMaterial());
 		layer.setItemTransform(this.transforms.getTransform(displayContext));
@@ -172,8 +188,26 @@ public class BlockStateItemModel implements ItemModel {
 		List<BakedQuad> allQuads = List.copyOf(all);
 		return new Baked(
 			model, ItemQuads.split(plain), new ShadedQuads(List.copyOf(shaded), tints),
-			Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads)), tints
+			Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads)), tints, handOffset(allQuads)
 		);
+	}
+
+	/**
+	 * How far to raise the model in the hand so the middle of its height lands on the block's middle (y = 0.5 in
+	 * model space, where a full block spans 0 to 1). A full block, or anything already centered, gets 0.
+	 */
+	private static float handOffset(final List<BakedQuad> quads) {
+		float minY = Float.POSITIVE_INFINITY;
+		float maxY = Float.NEGATIVE_INFINITY;
+		for (BakedQuad quad : quads) {
+			for (int vertex = 0; vertex < 4; vertex++) {
+				float y = quad.position(vertex).y();
+				minY = Math.min(minY, y);
+				maxY = Math.max(maxY, y);
+			}
+		}
+
+		return minY > maxY ? 0.0F : 0.5F - (minY + maxY) / 2.0F;
 	}
 
 	/**
@@ -198,7 +232,10 @@ public class BlockStateItemModel implements ItemModel {
 		return axisAligned > 0.999F ? null : Direction.UP;
 	}
 
-	private record Baked(BlockStateModel model, ItemQuads quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints) {
+	/**
+	 * @param handOffset how far the model is raised while held (see {@link #handOffset})
+	 */
+	private record Baked(BlockStateModel model, ItemQuads quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset) {
 		boolean isEmpty() {
 			return this.quads.isEmpty() && this.shaded.quads().isEmpty();
 		}
