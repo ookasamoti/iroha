@@ -164,6 +164,14 @@ public class PaletteBlockScreen extends Screen {
 		return false;
 	}
 
+	/**
+	 * ストラクチャーブロックと同じく、背景はぼかさず半透明の黒で暗くするだけにする。
+	 */
+	@Override
+	public boolean isInGameUi() {
+		return true;
+	}
+
 	@Override
 	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
