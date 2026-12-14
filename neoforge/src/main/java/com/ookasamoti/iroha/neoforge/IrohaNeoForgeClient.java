@@ -3,6 +3,7 @@ package com.ookasamoti.iroha.neoforge;
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.kasuri.client.BlockBrushClient;
 import com.ookasamoti.iroha.kasuri.client.model.BlockStateItemModel;
+import com.ookasamoti.iroha.kasuri.client.model.SelectedEntryItemModel;
 import com.ookasamoti.iroha.kasuri.client.screen.BrushPaletteScreen;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import net.minecraft.client.Minecraft;
@@ -21,8 +22,10 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = Iroha.MOD_ID, dist = Dist.CLIENT)
 public class IrohaNeoForgeClient {
 	public IrohaNeoForgeClient(final IEventBus modBus) {
-		modBus.addListener(RegisterItemModelsEvent.class, event ->
-			event.register(Iroha.id("block_state"), BlockStateItemModel.Unbaked.MAP_CODEC));
+		modBus.addListener(RegisterItemModelsEvent.class, event -> {
+			event.register(Iroha.id("block_state"), BlockStateItemModel.Unbaked.MAP_CODEC);
+			event.register(Iroha.id("selected_entry"), SelectedEntryItemModel.Unbaked.MAP_CODEC);
+		});
 		modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
 			event.registerCategory(BlockBrushClient.CATEGORY);
 			event.register(BlockBrushClient.PALETTE_KEY);

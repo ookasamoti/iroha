@@ -21,11 +21,15 @@ public abstract class MinecraftMixin {
 	@Shadow
 	public @Nullable LocalPlayer player;
 
-	// Called on click and, since the cancel skips setting rightClickDelay, every tick while use is held
+	@Shadow
+	private int rightClickDelay;
+
+	// Called on click and then, while use is held, whenever rightClickDelay is back at 0. The cancel skips vanilla
+	// setting it, so the brush is called every tick; the Block Box asks for vanilla's delay between placements.
 	@Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
 	private void iroha$useBrush(CallbackInfo ci) {
 		if (BlockBrushClient.isHoldingTool(this.player)) {
-			BlockBrushClient.use((Minecraft) (Object) this);
+			this.rightClickDelay = BlockBrushClient.use((Minecraft) (Object) this);
 			ci.cancel();
 		}
 	}

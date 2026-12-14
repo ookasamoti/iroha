@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Server side logic of the Block Box: places palette blocks, including the block state picked with pick block.
  */
-final class BlockBoxPlacer {
+public final class BlockBoxPlacer {
 	/**
 	 * Value types of properties that come from where and how a block is placed (its orientation, which half of a
 	 * double block it is, how it connects to its neighbours) rather than from what the block is.
@@ -60,6 +60,12 @@ final class BlockBoxPlacer {
 	);
 
 	private static final Identifier PALETTE_BLOCK_MODEL = Iroha.id("palette_entry");
+
+	/**
+	 * Whether a Block Box placement is running, for mixins that change what happens right after a block is placed
+	 * (see SignBlockMixin). Placing only ever happens on the server thread.
+	 */
+	private static boolean placing;
 
 	private BlockBoxPlacer() {
 	}
@@ -116,6 +122,22 @@ final class BlockBoxPlacer {
 	 * Places {@code selected} against the clicked face like using it would, then applies its remembered state.
 	 */
 	static void place(final ServerPlayer player, final BlockHitResult hit, final ItemStack selected) {
+		placing = true;
+		try {
+			placeSelected(player, hit, selected);
+		} finally {
+			placing = false;
+		}
+	}
+
+	/**
+	 * Whether the block being placed right now is placed by the Block Box.
+	 */
+	public static boolean isPlacing() {
+		return placing;
+	}
+
+	private static void placeSelected(final ServerPlayer player, final BlockHitResult hit, final ItemStack selected) {
 		BlockState stored = selected.get(IrohaDataComponents.PALETTE_STATE);
 		// A copy each time, so nothing is ever used up
 		BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, selected.copy(), hit);

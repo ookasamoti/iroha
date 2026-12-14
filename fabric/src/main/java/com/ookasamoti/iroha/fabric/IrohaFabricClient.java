@@ -3,6 +3,7 @@ package com.ookasamoti.iroha.fabric;
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.kasuri.client.BlockBrushClient;
 import com.ookasamoti.iroha.kasuri.client.model.BlockStateItemModel;
+import com.ookasamoti.iroha.kasuri.client.model.SelectedEntryItemModel;
 import com.ookasamoti.iroha.kasuri.client.screen.BrushPaletteScreen;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaMenus;
@@ -19,6 +20,7 @@ public class IrohaFabricClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ItemModels.ID_MAPPER.put(Iroha.id("block_state"), BlockStateItemModel.Unbaked.MAP_CODEC);
+		ItemModels.ID_MAPPER.put(Iroha.id("selected_entry"), SelectedEntryItemModel.Unbaked.MAP_CODEC);
 		KeyMapping.Category.register(BlockBrushClient.CATEGORY.id());
 		KeyMappingHelper.registerKeyMapping(BlockBrushClient.PALETTE_KEY);
 		MenuScreens.register(IrohaMenus.BRUSH_PALETTE, BrushPaletteScreen::new);

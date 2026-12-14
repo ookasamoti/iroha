@@ -8,8 +8,6 @@ import com.ookasamoti.iroha.kasuri.item.PaletteToolItem;
 import com.ookasamoti.iroha.kasuri.network.BoxPlacePayload;
 import com.ookasamoti.iroha.kasuri.network.BrushPaintPayload;
 import com.ookasamoti.iroha.kasuri.network.BrushPalettePayloads;
-import java.util.HashSet;
-import java.util.Set;
 import com.ookasamoti.iroha.platform.Services;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -24,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Turns held mouse buttons into Block Brush and Block Box requests. Vanilla calls into here every tick while use or attack is
- * held (see MinecraftMixin), so dragging the view paints every block the crosshair passes over.
+ * held (see MinecraftMixin), so dragging the view paints every block the crosshair passes over. The Block Box instead
+ * places like a block item: once per click, then every {@link #PLACE_DELAY} ticks while use is held.
  */
 public final class BlockBrushClient {
 	public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Iroha.id("block_brush"));
@@ -35,10 +34,14 @@ public final class BlockBrushClient {
 		"key.iroha.block_brush_palette", InputConstants.KEY_LCONTROL, CATEGORY
 	);
 
+	/**
+	 * Ticks between Block Box placements while use is held, the same as vanilla's right click delay for block items.
+	 */
+	public static final int PLACE_DELAY = 4;
+
 	private enum Action {
 		PAINT,
 		RESTORE,
-		PLACE,
 		OPEN_PALETTE
 	}
 
@@ -46,11 +49,6 @@ public final class BlockBrushClient {
 	private static long lastActionTick = Long.MIN_VALUE;
 	private static @Nullable Action lastAction;
 	private static @Nullable BlockPos lastPos;
-	/**
-	 * Where the Block Box is expected to have placed during the current stroke, so that it builds a layer across
-	 * the dragged over blocks instead of a pillar out of the blocks it just placed.
-	 */
-	private static final Set<BlockPos> PLACED = new HashSet<>();
 
 	private BlockBrushClient() {
 	}
@@ -70,17 +68,23 @@ public final class BlockBrushClient {
 		tick++;
 	}
 
-	public static void use(final Minecraft minecraft) {
+	/**
+	 * Handles use (right click) and returns how many ticks vanilla should wait before calling again while it is held.
+	 */
+	public static int use(final Minecraft minecraft) {
 		if (!PALETTE_KEY.isDown()) {
 			if (minecraft.player.getMainHandItem().getItem() instanceof BlockBoxItem) {
 				place(minecraft);
-			} else {
-				paint(minecraft, Action.PAINT);
+				return PLACE_DELAY;
 			}
+
+			paint(minecraft, Action.PAINT);
 		} else if (!continueAction(Action.OPEN_PALETTE)) {
 			// Only once per press, vanilla keeps calling this while the button is held
 			Services.PLATFORM.sendToServer(BrushPalettePayloads.Open.INSTANCE);
 		}
+
+		return 0;
 	}
 
 	public static void attack(final Minecraft minecraft) {
@@ -136,23 +140,15 @@ public final class BlockBrushClient {
 		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
 	}
 
+	/**
+	 * Places against the face the crosshair is on. The clicked block's own right click action (opening a door or a
+	 * chest) never runs: vanilla's use handling is skipped entirely (see MinecraftMixin), as if sneaking.
+	 */
 	private static void place(final Minecraft minecraft) {
-		if (!continueAction(Action.PLACE)) {
-			lastPos = null;
-			PLACED.clear();
-		}
-
 		if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
 			return;
 		}
 
-		BlockPos pos = hit.getBlockPos();
-		if (pos.equals(lastPos) || PLACED.contains(pos)) {
-			return;
-		}
-
-		lastPos = pos.immutable();
-		PLACED.add(lastPos.relative(hit.getDirection()));
 		Services.PLATFORM.sendToServer(new BoxPlacePayload(hit));
 		LocalPlayer player = minecraft.player;
 		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);

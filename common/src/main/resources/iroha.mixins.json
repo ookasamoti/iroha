@@ -6,7 +6,8 @@
   "mixins": [
     "BlockDisplayAccessor",
     "BlockDisplayPickMixin",
-    "DisplayAccessor"
+    "DisplayAccessor",
+    "SignBlockMixin"
   ],
   "client": [
     "GameTestBlockHighlightRendererMixin",

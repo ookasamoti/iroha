@@ -1,10 +1,30 @@
 {
   "model": {
-    "type": "minecraft:special",
-    "base": "iroha:item/block_box",
-    "model": {
-      "type": "minecraft:chest",
-      "texture": "iroha:block_box"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": ["gui", "ground", "fixed", "on_shelf"],
+        "model": {
+          "type": "minecraft:special",
+          "base": "iroha:item/block_box",
+          "model": {
+            "type": "minecraft:chest",
+            "texture": "iroha:block_box"
+          }
+        }
+      }
+    ],
+    "fallback": {
+      "type": "iroha:selected_entry",
+      "fallback": {
+        "type": "minecraft:special",
+        "base": "iroha:item/block_box",
+        "model": {
+          "type": "minecraft:chest",
+          "texture": "iroha:block_box"
+        }
+      }
     }
   }
 }
