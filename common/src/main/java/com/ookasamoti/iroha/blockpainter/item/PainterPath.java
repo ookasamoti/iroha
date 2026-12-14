@@ -1,11 +1,12 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
+import it.unimi.dsi.fastutil.longs.Long2DoubleMap;
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The blocks within a radius of a Block Painter path, with their distance to it. The path is taken as the line
@@ -17,25 +18,54 @@ public final class PainterPath {
 
 	/**
 	 * Returns every block whose center lies within {@code radius} + 0.5 of the path, with its distance to the path.
+	 * Plain arithmetic on block coordinates (a block's center is its corner + 0.5 on each axis, which cancels out of
+	 * the differences): a radius 30 sphere alone is over 200,000 blocks to measure.
 	 */
 	public static Map<BlockPos, Double> distances(final List<BlockPos> path, final int radius) {
 		List<Integer> kept = thin(path, radius);
 		double reach = radius + 0.5;
-		Map<BlockPos, Double> distances = new HashMap<>();
+		double reachSqr = reach * reach;
+		Long2DoubleOpenHashMap squared = new Long2DoubleOpenHashMap();
+		squared.defaultReturnValue(Double.MAX_VALUE);
 		for (int i = 0; i < kept.size(); i++) {
-			int next = kept.get(Math.min(i + 1, kept.size() - 1));
-			Vec3 a = Vec3.atCenterOf(path.get(kept.get(i)));
-			Vec3 b = Vec3.atCenterOf(path.get(next));
-			BlockPos min = BlockPos.containing(Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.min(a.z, b.z) - reach);
-			BlockPos max = BlockPos.containing(Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach, Math.max(a.z, b.z) + reach);
-			for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-				Vec3 point = Vec3.atCenterOf(pos);
-				double t = along(point, a, b);
-				double distance = point.distanceTo(a.add(b.subtract(a).scale(t)));
-				if (distance <= reach) {
-					distances.merge(pos.immutable(), distance, Math::min);
+			BlockPos a = path.get(kept.get(i));
+			BlockPos b = path.get(kept.get(Math.min(i + 1, kept.size() - 1)));
+			int abX = b.getX() - a.getX();
+			int abY = b.getY() - a.getY();
+			int abZ = b.getZ() - a.getZ();
+			double lengthSqr = (double) abX * abX + (double) abY * abY + (double) abZ * abZ;
+			int minX = Math.min(a.getX(), b.getX()) - radius;
+			int minY = Math.min(a.getY(), b.getY()) - radius;
+			int minZ = Math.min(a.getZ(), b.getZ()) - radius;
+			int maxX = Math.max(a.getX(), b.getX()) + radius;
+			int maxY = Math.max(a.getY(), b.getY()) + radius;
+			int maxZ = Math.max(a.getZ(), b.getZ()) + radius;
+			for (int x = minX; x <= maxX; x++) {
+				for (int y = minY; y <= maxY; y++) {
+					for (int z = minZ; z <= maxZ; z++) {
+						int apX = x - a.getX();
+						int apY = y - a.getY();
+						int apZ = z - a.getZ();
+						// The point of the segment nearest this block
+						double t = lengthSqr == 0.0 ? 0.0 : Math.clamp((apX * (double) abX + apY * (double) abY + apZ * (double) abZ) / lengthSqr, 0.0, 1.0);
+						double dX = apX - t * abX;
+						double dY = apY - t * abY;
+						double dZ = apZ - t * abZ;
+						double distanceSqr = dX * dX + dY * dY + dZ * dZ;
+						if (distanceSqr <= reachSqr) {
+							long key = BlockPos.asLong(x, y, z);
+							if (distanceSqr < squared.get(key)) {
+								squared.put(key, distanceSqr);
+							}
+						}
+					}
 				}
 			}
+		}
+
+		Map<BlockPos, Double> distances = new HashMap<>(squared.size() * 4 / 3 + 1);
+		for (Long2DoubleMap.Entry entry : squared.long2DoubleEntrySet()) {
+			distances.put(BlockPos.of(entry.getLongKey()), Math.sqrt(entry.getDoubleValue()));
 		}
 
 		return distances;
@@ -56,14 +86,5 @@ public final class PainterPath {
 		}
 
 		return kept;
-	}
-
-	/**
-	 * How far along the segment from {@code a} to {@code b} (0 to 1) the point closest to {@code point} lies.
-	 */
-	private static double along(final Vec3 point, final Vec3 a, final Vec3 b) {
-		Vec3 ab = b.subtract(a);
-		double lengthSqr = ab.lengthSqr();
-		return lengthSqr == 0.0 ? 0.0 : Math.clamp(point.subtract(a).dot(ab) / lengthSqr, 0.0, 1.0);
 	}
 }

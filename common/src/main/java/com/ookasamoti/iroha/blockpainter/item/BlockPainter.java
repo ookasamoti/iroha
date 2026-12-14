@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -85,19 +86,27 @@ public final class BlockPainter {
 	static List<Change> paintArea(final ServerLevel level, final ServerPlayer player, final List<BlockPos> path, final PainterSettings settings) {
 		Targets targets = Targets.of(settings);
 		Map<BlockPos, Double> distances = new HashMap<>();
+		// Each target's state, read once: the pattern and the painting below both need it
+		Map<BlockPos, BlockState> states = new HashMap<>();
+		Map<Block, Boolean> included = new HashMap<>();
 		PainterPath.distances(path, settings.options().radius()).forEach((pos, distance) -> {
-			if (level.isLoaded(pos) && level.mayInteract(player, pos)) {
+			if (level.isLoaded(pos)) {
 				BlockState state = level.getBlockState(pos);
-				if (!state.isAir() && targets.includes(state.getBlock())) {
+				if (!state.isAir() && included.computeIfAbsent(state.getBlock(), targets::includes) && level.mayInteract(player, pos)) {
 					distances.put(pos, distance);
+					states.put(pos, state);
 				}
 			}
 		});
 
 		List<Change> changes = new ArrayList<>();
-		PainterPatterns.assign(settings, distances, pos -> level.getBlockState(pos).getBlock(), level.getRandom()).forEach((pos, block) -> {
-			BlockState old = level.getBlockState(pos);
-			BlockState replacement = BlockBrushPainter.createReplacement(old, block, false);
+		// Most targets share a few states and the pattern a few blocks, so each pair is worked out once
+		Map<BlockState, Map<Block, Optional<BlockState>>> replacements = new HashMap<>();
+		PainterPatterns.assign(settings, distances, pos -> states.get(pos).getBlock(), level.getRandom()).forEach((pos, block) -> {
+			BlockState old = states.get(pos);
+			BlockState replacement = replacements.computeIfAbsent(old, key -> new HashMap<>())
+				.computeIfAbsent(block, key -> Optional.ofNullable(BlockBrushPainter.createReplacement(old, key, false)))
+				.orElse(null);
 			if (replacement == null || losesContents(level, pos, replacement)) {
 				return;
 			}

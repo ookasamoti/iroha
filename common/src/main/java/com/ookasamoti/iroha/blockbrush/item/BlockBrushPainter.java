@@ -175,6 +175,12 @@ public final class BlockBrushPainter {
 	 * The shape of each block asked about so far (empty for blocks of no shape), as painting asks again and again.
 	 */
 	private static final Map<Block, Optional<Shape>> SHAPE_OF = new ConcurrentHashMap<>();
+	/**
+	 * {@link #findBase} and {@link #findVariant} answers. Both depend only on the block registry, which is frozen
+	 * by the time anything paints, and they are asked for every block a Block Painter paints.
+	 */
+	private static final Map<Block, Block> BASE_OF = new ConcurrentHashMap<>();
+	private static final Map<Shape, Map<Block, Optional<Block>>> VARIANT_OF = new ConcurrentHashMap<>();
 
 	/**
 	 * Shaped variants of vanilla block families and {@link #EXTRA_BASES} mapped to their base block
@@ -439,6 +445,12 @@ public final class BlockBrushPainter {
 	 * first, falling back to id naming conventions for blocks without a family (mostly modded ones).
 	 */
 	private static @Nullable Block findVariant(final Block base, final Shape shape) {
+		return VARIANT_OF.computeIfAbsent(shape, key -> new ConcurrentHashMap<>())
+			.computeIfAbsent(base, key -> Optional.ofNullable(searchVariant(key, shape)))
+			.orElse(null);
+	}
+
+	private static @Nullable Block searchVariant(final Block base, final Shape shape) {
 		Block variant = findOwnVariant(base, shape);
 		if (variant != null) {
 			return variant;
@@ -488,6 +500,10 @@ public final class BlockBrushPainter {
 	 * cherry planks), or {@code block} itself when it is not a variant or its base cannot be found.
 	 */
 	public static Block findBase(final Block block) {
+		return BASE_OF.computeIfAbsent(block, BlockBrushPainter::searchBase);
+	}
+
+	private static Block searchBase(final Block block) {
 		Shape shape = variantShape(block);
 		if (shape == null) {
 			return block;

@@ -113,6 +113,7 @@ public final class PainterPatterns {
 		double radius = settings.options().radius() + 0.5;
 		double noise = settings.options().noise();
 		boolean blend = settings.options().blend();
+		Map<Block, Integer> bandOfBlock = new HashMap<>();
 		// Every target's band; ideals only for the blocks being painted (not those Blend keeps): their band without noise
 		Map<BlockPos, Integer> bands = new HashMap<>();
 		Map<BlockPos, Integer> ideals = new HashMap<>();
@@ -121,7 +122,7 @@ public final class PainterPatterns {
 			int ideal = bandAt(rows, total, distance / radius);
 			int band = noise == 0.0 ? ideal : bandAt(rows, total, (distance + (random.nextDouble() * 2.0 - 1.0) * noise) / radius);
 			if (blend) {
-				int existing = bandOf(rows, current.apply(pos));
+				int existing = bandOfBlock.computeIfAbsent(current.apply(pos), block -> bandOf(rows, block));
 				if (existing >= 0 && existing < band) {
 					bands.put(pos, existing);
 					continue;
