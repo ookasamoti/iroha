@@ -6,6 +6,9 @@ import com.ookasamoti.iroha.blockpainter.item.BlockPainter;
 import com.ookasamoti.iroha.registry.IrohaItems;
 import java.util.List;
 import net.minecraft.resources.Identifier;
+import com.ookasamoti.iroha.colorpalette.palette.PaletteGenerationService;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
@@ -27,6 +30,19 @@ public final class Iroha {
 
 	public static void onPlayerJoin(final ServerPlayer player) {
 		ColorPaletteNetworking.sendHighlights(player);
+	}
+
+	/**
+	 * How often, in ticks, palettes whose Palette Block is gone are cleaned up (see PaletteGenerationService#sweep).
+	 */
+	private static final int PALETTE_SWEEP_INTERVAL = 100;
+
+	public static void onServerTick(final MinecraftServer server) {
+		if (server.getTickCount() % PALETTE_SWEEP_INTERVAL == 0) {
+			for (ServerLevel level : server.getAllLevels()) {
+				PaletteGenerationService.sweep(level);
+			}
+		}
 	}
 
 	public static void onPlayerLeave(final ServerPlayer player) {

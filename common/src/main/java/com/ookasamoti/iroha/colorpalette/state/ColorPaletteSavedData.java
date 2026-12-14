@@ -13,7 +13,11 @@ import com.ookasamoti.iroha.colorpalette.network.PaletteColorEntry;
 import com.ookasamoti.iroha.colorpalette.palette.HighlightMarker;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * ワールド(ディメンション)内に生成された全カラーパレットを保持する永続データ。
@@ -30,7 +34,8 @@ public final class ColorPaletteSavedData extends SavedData {
 	).apply(instance, PaletteInstance::new));
 
 	public static final Codec<ColorPaletteSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-			INSTANCE_CODEC.listOf().fieldOf("palettes").forGetter(data -> data.palettes)
+			INSTANCE_CODEC.listOf().fieldOf("palettes").forGetter(data -> data.palettes),
+			UUIDUtil.CODEC.listOf().optionalFieldOf("pending_discards", List.of()).forGetter(data -> List.copyOf(data.pendingDiscards))
 	).apply(instance, ColorPaletteSavedData::new));
 
 	public static final SavedDataType<ColorPaletteSavedData> TYPE = new SavedDataType<>(
@@ -38,13 +43,29 @@ public final class ColorPaletteSavedData extends SavedData {
 	);
 
 	private final List<PaletteInstance> palettes;
+	/**
+	 * 削除したパレットの表示エンティティのうち、削除時に読み込まれていなかったもの。読み込まれたときに消す
+	 * （PaletteGenerationService#sweep）。
+	 */
+	private final Set<UUID> pendingDiscards;
 
 	public ColorPaletteSavedData() {
-		this(new ArrayList<>());
+		this(new ArrayList<>(), List.of());
 	}
 
-	private ColorPaletteSavedData(List<PaletteInstance> palettes) {
+	private ColorPaletteSavedData(List<PaletteInstance> palettes, List<UUID> pendingDiscards) {
 		this.palettes = new ArrayList<>(palettes);
+		this.pendingDiscards = new LinkedHashSet<>(pendingDiscards);
+	}
+
+	public Set<UUID> pendingDiscards() {
+		return pendingDiscards;
+	}
+
+	public void addPendingDiscards(Collection<UUID> ids) {
+		if (pendingDiscards.addAll(ids)) {
+			setDirty();
+		}
 	}
 
 	public static ColorPaletteSavedData get(ServerLevel level) {

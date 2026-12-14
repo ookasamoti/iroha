@@ -22,6 +22,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import com.mojang.math.Transformation;
 
+import com.ookasamoti.iroha.colorpalette.network.ColorPaletteNetworking;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -92,15 +93,57 @@ public final class PaletteGenerationService {
 		return count;
 	}
 
+	/**
+	 * パレットを削除する。読み込まれていない表示エンティティは、読み込まれたときに消す（{@link #sweep}）。
+	 */
 	public static void despawn(ServerLevel level, PaletteInstance instance) {
+		ColorPaletteSavedData data = ColorPaletteSavedData.get(level);
+		List<UUID> unloaded = new ArrayList<>();
 		for (UUID id : instance.displayIds()) {
 			var entity = level.getEntity(id);
 			if (entity != null) {
 				entity.discard();
+			} else {
+				unloaded.add(id);
 			}
 		}
-		ColorPaletteSavedData.get(level).removePalette(instance);
+		data.addPendingDiscards(unloaded);
+		data.removePalette(instance);
 		updatePaletteBlock(level, instance.origin(), false);
+	}
+
+	/**
+	 * 定期的に呼ぶ後片付け。
+	 * <ul>
+	 *   <li>原点のPalette Blockがなくなったパレットを削除する。コマンド（/setblock、/fill）で置き換えられたブロックは
+	 *   壊れたときの処理（preRemoveSideEffects）を通らないので、ここで拾う。原点が読み込まれているときだけ調べる</li>
+	 *   <li>削除時に読み込まれていなかった表示エンティティを、読み込まれていれば消す</li>
+	 * </ul>
+	 */
+	public static void sweep(ServerLevel level) {
+		ColorPaletteSavedData data = ColorPaletteSavedData.get(level);
+		boolean removed = false;
+		for (PaletteInstance instance : List.copyOf(data.palettes())) {
+			if (level.isLoaded(instance.origin()) && !level.getBlockState(instance.origin()).is(IrohaBlocks.PALETTE_BLOCK)) {
+				despawn(level, instance);
+				removed = true;
+			}
+		}
+
+		if (data.pendingDiscards().removeIf(id -> {
+			var entity = level.getEntity(id);
+			if (entity == null) {
+				return false;
+			}
+			entity.discard();
+			return true;
+		})) {
+			data.setDirty();
+		}
+
+		if (removed) {
+			ColorPaletteNetworking.broadcastHighlights(level);
+		}
 	}
 
 	/**

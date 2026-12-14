@@ -5,6 +5,7 @@ import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaRegistration;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -28,6 +29,7 @@ public class IrohaFabric implements ModInitializer {
 			}
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Iroha.onPlayerJoin(handler.getPlayer()));
+		ServerTickEvents.END_SERVER_TICK.register(Iroha::onServerTick);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Iroha.onPlayerLeave(handler.getPlayer()));
 	}
 
