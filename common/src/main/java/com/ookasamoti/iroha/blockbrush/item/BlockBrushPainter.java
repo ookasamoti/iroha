@@ -148,6 +148,21 @@ public final class BlockBrushPainter {
 	});
 
 	/**
+	 * Full blocks that count as one material: a variant found for one of them serves them all. Copper comes as a
+	 * block, cut and chiseled, whose variants are split between them (lanterns and bars go with the block, stairs
+	 * and slabs with cut copper), so each of the three, of the same weathering and waxing, paints them all.
+	 */
+	private static final Supplier<Map<Block, List<Block>>> MATERIAL_GROUPS = Suppliers.memoize(() -> {
+		Map<Block, List<Block>> groups = new HashMap<>();
+		WeatheringCopperCollection<List<Block>> blockAndCut = WeatheringCopperCollection.zipMap(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, List::of);
+		WeatheringCopperCollection.zipApply(blockAndCut, Blocks.CHISELED_COPPER, (pair, chiseled) -> {
+			List<Block> group = List.of(pair.get(0), pair.get(1), chiseled);
+			group.forEach(member -> groups.put(member, group));
+		});
+		return groups;
+	});
+
+	/**
 	 * {@link #EXTRA_BASES} the other way around: each base with its variants.
 	 */
 	private static final Supplier<Map<Block, List<Block>>> EXTRA_VARIANTS = Suppliers.memoize(() -> {
@@ -424,6 +439,22 @@ public final class BlockBrushPainter {
 	 * first, falling back to id naming conventions for blocks without a family (mostly modded ones).
 	 */
 	private static @Nullable Block findVariant(final Block base, final Shape shape) {
+		Block variant = findOwnVariant(base, shape);
+		if (variant != null) {
+			return variant;
+		}
+
+		// Then those of the same material (cut copper's stairs for a copper block)
+		for (Block member : MATERIAL_GROUPS.get().getOrDefault(base, List.of())) {
+			if (member != base && (variant = findOwnVariant(member, shape)) != null) {
+				return variant;
+			}
+		}
+
+		return null;
+	}
+
+	private static @Nullable Block findOwnVariant(final Block base, final Shape shape) {
 		for (Block variant : EXTRA_VARIANTS.get().getOrDefault(base, List.of())) {
 			if (variantShape(variant) == shape) {
 				return variant;
