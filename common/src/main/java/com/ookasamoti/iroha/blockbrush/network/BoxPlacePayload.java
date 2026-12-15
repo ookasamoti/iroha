@@ -15,8 +15,11 @@ import net.minecraft.world.phys.Vec3;
  */
 public record BoxPlacePayload(BlockHitResult hit) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<BoxPlacePayload> TYPE = new CustomPacketPayload.Type<>(Iroha.id("box_place"));
+	private static final StreamCodec<RegistryFriendlyByteBuf, Vec3> VEC3_CODEC = StreamCodec.composite(
+			ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new
+		);
 	private static final StreamCodec<RegistryFriendlyByteBuf, BlockHitResult> HIT_CODEC = StreamCodec.composite(
-		Vec3.STREAM_CODEC, BlockHitResult::getLocation,
+		VEC3_CODEC, BlockHitResult::getLocation,
 		Direction.STREAM_CODEC, BlockHitResult::getDirection,
 		BlockPos.STREAM_CODEC, BlockHitResult::getBlockPos,
 		ByteBufCodecs.BOOL, BlockHitResult::isInside,

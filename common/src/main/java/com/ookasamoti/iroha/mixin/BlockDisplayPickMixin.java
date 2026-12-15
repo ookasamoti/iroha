@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * - isPickable(): Entityのデフォルトはfalseで、block_displayはクロスヘアの対象（pick block、
  *   EntitySelector.CAN_BE_PICKED）に一切ならない。trueを返すようにする。
  * - getPickResult(): pick blockで由来のブロックのアイテムを取得できるようにする。
- * - makeBoundingBox(Vec3): 当たり判定はEntityType登録時の固定サイズ(width=0,height=0)から作られ、
+ * - makeBoundingBox(): 当たり判定はEntityType登録時の固定サイズ(width=0,height=0)から作られ、
  *   サーバー側でrefreshDimensions()を呼んでもその効果はサーバー側のエンティティにしか反映されない。
  *   ネットワーク経由で再構築されるクライアント側のエンティティにも正しい当たり判定を持たせるため、
  *   当たり判定を作る処理そのものを、位置からフルブロック分のAABBを作るものに差し替える（エンティティ座標は
@@ -56,9 +56,10 @@ public abstract class BlockDisplayPickMixin {
 		}
 	}
 
-	@Inject(method = "makeBoundingBox(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/AABB;", at = @At("HEAD"), cancellable = true)
-	private void iroha$boundingBox(Vec3 position, CallbackInfoReturnable<AABB> cir) {
+	@Inject(method = "makeBoundingBox()Lnet/minecraft/world/phys/AABB;", at = @At("HEAD"), cancellable = true)
+	private void iroha$boundingBox(CallbackInfoReturnable<AABB> cir) {
 		if ((Object) this instanceof Display.BlockDisplay display && iroha$isPaletteWorld(display)) {
+			Vec3 position = display.position();
 			cir.setReturnValue(new AABB(position.x() - 0.5, position.y(), position.z() - 0.5, position.x() + 0.5, position.y() + 1.0, position.z() + 0.5));
 		}
 	}

@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  * places like a block item: once per click, then every {@link #PLACE_DELAY} ticks while use is held.
  */
 public final class BlockBrushClient {
-	public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Iroha.id("block_brush"));
+	public static final String CATEGORY = "key.category.iroha.block_brush";
 	/**
 	 * Held together with right click to open the palette, or with the mouse wheel to cycle it.
 	 */
@@ -67,7 +67,7 @@ public final class BlockBrushClient {
 
 	public static void onEndTick(final Minecraft minecraft) {
 		tick++;
-		BlockPainterClient.onEndTick();
+		BlockPainterClient.onEndTick(minecraft);
 	}
 
 	/**
@@ -139,7 +139,7 @@ public final class BlockBrushClient {
 		lastPos = pos.immutable();
 		IrohaPayloads.sendToServer(new BrushPaintPayload(lastPos, action == Action.RESTORE));
 		LocalPlayer player = minecraft.player;
-		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
+		player.swing(InteractionHand.MAIN_HAND);
 	}
 
 	/**
@@ -153,7 +153,7 @@ public final class BlockBrushClient {
 
 		IrohaPayloads.sendToServer(new BoxPlacePayload(hit));
 		LocalPlayer player = minecraft.player;
-		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
+		player.swing(InteractionHand.MAIN_HAND);
 	}
 
 	/**

@@ -3,6 +3,7 @@ package com.ookasamoti.iroha.blockpainter.item;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
+import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.NonNullList;
@@ -181,16 +182,24 @@ public record PainterSettings(
 			Codec.BOOL.optionalFieldOf("whitelist", DEFAULT.whitelist).forGetter(Options::whitelist),
 			Codec.BOOL.optionalFieldOf("blend", DEFAULT.blend).forGetter(Options::blend)
 		).apply(instance, Options::new));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
-			ByteBufCodecs.VAR_INT, Options::radius,
-			PainterPattern.STREAM_CODEC, Options::pattern,
-			ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(WEIGHTED_SLOTS)), Options::weights,
-			ByteBufCodecs.DOUBLE, Options::noise,
-			ByteBufCodecs.VAR_INT, Options::clusterMin,
-			ByteBufCodecs.VAR_INT, Options::clusterMax,
-			ByteBufCodecs.BOOL, Options::whitelist,
-			ByteBufCodecs.BOOL, Options::blend,
-			Options::new
+		private static final StreamCodec<ByteBuf, List<Integer>> WEIGHTS_CODEC = ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(WEIGHTED_SLOTS));
+		// Written out, as StreamCodec.composite takes at most six fields here
+		public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.of(
+			(buffer, options) -> {
+				ByteBufCodecs.VAR_INT.encode(buffer, options.radius());
+				PainterPattern.STREAM_CODEC.encode(buffer, options.pattern());
+				WEIGHTS_CODEC.encode(buffer, options.weights());
+				ByteBufCodecs.DOUBLE.encode(buffer, options.noise());
+				ByteBufCodecs.VAR_INT.encode(buffer, options.clusterMin());
+				ByteBufCodecs.VAR_INT.encode(buffer, options.clusterMax());
+				ByteBufCodecs.BOOL.encode(buffer, options.whitelist());
+				ByteBufCodecs.BOOL.encode(buffer, options.blend());
+			},
+			buffer -> new Options(
+				ByteBufCodecs.VAR_INT.decode(buffer), PainterPattern.STREAM_CODEC.decode(buffer), WEIGHTS_CODEC.decode(buffer),
+				ByteBufCodecs.DOUBLE.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer),
+				ByteBufCodecs.BOOL.decode(buffer), ByteBufCodecs.BOOL.decode(buffer)
+			)
 		);
 
 		public Options {

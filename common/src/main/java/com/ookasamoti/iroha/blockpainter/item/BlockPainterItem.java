@@ -1,7 +1,7 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -17,7 +17,7 @@ public class BlockPainterItem extends Item {
 	}
 
 	@Override
-	public boolean canDestroyBlock(final ItemStack itemStack, final BlockState state, final Level level, final BlockPos pos, final LivingEntity user) {
+	public boolean canAttackBlock(final BlockState state, final Level level, final BlockPos pos, final Player user) {
 		return false;
 	}
 }

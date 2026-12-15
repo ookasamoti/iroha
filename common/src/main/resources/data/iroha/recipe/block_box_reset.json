@@ -2,7 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "category": "equipment",
   "ingredients": [
-    "iroha:block_box"
+    {
+      "item": "iroha:block_box"
+    }
   ],
   "result": {
     "id": "iroha:block_box"

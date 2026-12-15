@@ -13,17 +13,17 @@ import java.util.function.Supplier;
 import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import com.ookasamoti.iroha.mixin.BlockDisplayAccessor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.Container;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.BlockFamilies;
 import net.minecraft.data.BlockFamily;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.item.ItemStack;
@@ -40,9 +40,7 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.LightningRodBlock;
-import net.minecraft.world.level.block.MossyCarpetBlock;
 import net.minecraft.world.level.EmptyBlockGetter;
-import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
@@ -54,13 +52,11 @@ import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.WaterloggedTransparentBlock;
-import net.minecraft.world.level.block.WeatheringCopperCollection;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -102,9 +98,7 @@ public final class BlockBrushPainter {
 		// Glass panes and metal bars (iron_bars, copper_bars) share a class
 		new Shape(IronBarsBlock.class, "pane", "bars"),
 		// The pale moss carpet is a carpet of a class of its own, of the same height when it has no sides
-		new Shape(List.of(CarpetBlock.class, MossyCarpetBlock.class), List.of("carpet")),
-		// Shelves are not in vanilla's block families, so they are found by name only (oak_planks -> oak_shelf)
-		new Shape(ShelfBlock.class, "shelf"),
+		new Shape(CarpetBlock.class, "carpet"),
 		new Shape(StandingSignBlock.class, "sign"),
 		new Shape(WallSignBlock.class, "wall_sign"),
 		new Shape(CeilingHangingSignBlock.class, "hanging_sign"),
@@ -135,10 +129,14 @@ public final class BlockBrushPainter {
 	 */
 	private static final Supplier<Map<Block, Block>> EXTRA_BASES = Suppliers.memoize(() -> {
 		Map<Block, Block> bases = new HashMap<>();
-		for (WeatheringCopperCollection<Block> variants : List.of(
-			Blocks.COPPER_BARS, Blocks.COPPER_CHAIN, Blocks.COPPER_LANTERN, Blocks.COPPER_BULB, Blocks.COPPER_GRATE, Blocks.LIGHTNING_ROD
-		)) {
-			WeatheringCopperCollection.zipApply(Blocks.COPPER_BLOCK, variants, (base, variant) -> bases.put(variant, base));
+		List<Block> copperBlocks = copper("copper_block", "copper");
+		for (String id : List.of("copper_bars", "copper_chain", "copper_lantern", "copper_bulb", "copper_grate", "lightning_rod")) {
+			List<Block> variants = copper(id, id);
+			if (!variants.isEmpty()) {
+				for (int i = 0; i < variants.size(); i++) {
+					bases.put(variants.get(i), copperBlocks.get(i));
+				}
+			}
 		}
 
 		bases.put(Blocks.LANTERN, Blocks.IRON_BLOCK);
@@ -154,12 +152,46 @@ public final class BlockBrushPainter {
 	 */
 	private static final Supplier<Map<Block, List<Block>>> MATERIAL_GROUPS = Suppliers.memoize(() -> {
 		Map<Block, List<Block>> groups = new HashMap<>();
-		WeatheringCopperCollection<List<Block>> blockAndCut = WeatheringCopperCollection.zipMap(Blocks.COPPER_BLOCK, Blocks.CUT_COPPER, List::of);
-		WeatheringCopperCollection.zipApply(blockAndCut, Blocks.CHISELED_COPPER, (pair, chiseled) -> {
-			List<Block> group = List.of(pair.get(0), pair.get(1), chiseled);
+		List<Block> blocks = copper("copper_block", "copper");
+		List<Block> cut = copper("cut_copper", "cut_copper");
+		List<Block> chiseled = copper("chiseled_copper", "chiseled_copper");
+		for (int i = 0; i < blocks.size(); i++) {
+			List<Block> group = chiseled.isEmpty() ? List.of(blocks.get(i), cut.get(i)) : List.of(blocks.get(i), cut.get(i), chiseled.get(i));
 			group.forEach(member -> groups.put(member, group));
-		});
+		}
 		return groups;
+	});
+
+	/**
+	 * A copper block's eight weathering and waxing variants, always in the same order, or none if this version has no
+	 * such block. Looked up by id, as the way vanilla groups them differs from version to version.
+	 *
+	 * @param unaffected the id of the plain variant
+	 * @param stem the id the weathered variants put their prefix to (copper_block weathers into exposed_copper)
+	 */
+	private static List<Block> copper(final String unaffected, final String stem) {
+		List<String> ids = List.of(
+			unaffected, "exposed_" + stem, "weathered_" + stem, "oxidized_" + stem,
+			"waxed_" + unaffected, "waxed_exposed_" + stem, "waxed_weathered_" + stem, "waxed_oxidized_" + stem
+		);
+		List<Block> blocks = new ArrayList<>();
+		for (String id : ids) {
+			Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(id));
+			if (block == Blocks.AIR) {
+				return List.of();
+			}
+			blocks.add(block);
+		}
+		return blocks;
+	}
+
+	/**
+	 * Vanilla's block families by their base block.
+	 */
+	private static final Supplier<Map<Block, BlockFamily>> FAMILIES = Suppliers.memoize(() -> {
+		Map<Block, BlockFamily> families = new HashMap<>();
+		BlockFamilies.getAllFamilies().forEach(family -> families.putIfAbsent(family.getBaseBlock(), family));
+		return families;
 	});
 
 	/**
@@ -210,7 +242,7 @@ public final class BlockBrushPainter {
 			return;
 		}
 
-		ServerLevel level = player.level();
+		ServerLevel level = player.serverLevel();
 		Block source = restore ? LAST_REPLACED.get(player.getUUID()) : BrushPalette.of(brush).selectedBlock();
 		if (source == null) {
 			return;
@@ -249,14 +281,19 @@ public final class BlockBrushPainter {
 		}
 
 		CompoundTag contents = old.saveCustomOnly(level.registryAccess());
-		// Skips the old block entity's removal side effects, that is dropping its contents
-		if (!level.setBlock(pos, replacement, Block.UPDATE_ALL | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS)) {
+		// Emptied first, so removing the old block drops nothing
+		if (old instanceof Container container) {
+			container.clearContent();
+		}
+
+		if (!level.setBlock(pos, replacement, Block.UPDATE_ALL)) {
+			old.loadCustomOnly(contents, level.registryAccess());
 			return false;
 		}
 
 		BlockEntity replaced = level.getBlockEntity(pos);
 		if (replaced != null && replaced.getType() == type) {
-			replaced.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), contents));
+			replaced.loadCustomOnly(contents, level.registryAccess());
 			replaced.setChanged();
 			level.sendBlockUpdated(pos, replacement, replacement, Block.UPDATE_ALL);
 		}
@@ -308,7 +345,7 @@ public final class BlockBrushPainter {
 		ItemStack brush = heldTool(player);
 		if (brush == null
 			|| !(player.level().getEntity(entityId) instanceof Display.BlockDisplay display)
-			|| !player.isWithinEntityInteractionRange(display, 1.0)) {
+			|| !player.canInteractWithEntity(display, 1.0)) {
 			return;
 		}
 
@@ -332,7 +369,7 @@ public final class BlockBrushPainter {
 		if (slot < 0) {
 			slot = palette.appendSlot();
 			if (slot < 0) {
-				player.sendOverlayMessage(Component.translatable("item.iroha.block_brush.palette_full"));
+				player.displayClientMessage(Component.translatable("item.iroha.block_brush.palette_full"), true);
 				return;
 			}
 
@@ -349,7 +386,7 @@ public final class BlockBrushPainter {
 	private static void showSelected(final ServerPlayer player, final BrushPalette palette) {
 		ItemStack selected = palette.selectedItem();
 		if (!selected.isEmpty()) {
-			player.sendOverlayMessage(selected.getHoverName());
+			player.displayClientMessage(selected.getHoverName(), true);
 		}
 	}
 
@@ -381,8 +418,8 @@ public final class BlockBrushPainter {
 	}
 
 	public static boolean canReach(final ServerPlayer player, final BlockPos pos) {
-		ServerLevel level = player.level();
-		return level.isLoaded(pos) && player.isWithinBlockInteractionRange(pos, 1.0) && level.mayInteract(player, pos);
+		ServerLevel level = player.serverLevel();
+		return level.isLoaded(pos) && player.canInteractWithBlock(pos, 1.0) && level.mayInteract(player, pos);
 	}
 
 	/**
@@ -473,7 +510,7 @@ public final class BlockBrushPainter {
 			}
 		}
 
-		BlockFamily family = BlockFamilies.getFamily(base);
+		BlockFamily family = FAMILIES.get().get(base);
 		if (family != null) {
 			for (Block variant : family.getVariants().values()) {
 				if (variantShape(variant) == shape) {
@@ -482,10 +519,10 @@ public final class BlockBrushPainter {
 			}
 		}
 
-		Identifier id = BuiltInRegistries.BLOCK.getKey(base);
+		ResourceLocation id = BuiltInRegistries.BLOCK.getKey(base);
 		for (String name : baseNames(id.getPath())) {
 			for (String suffix : shape.suffixes()) {
-				Block variant = BuiltInRegistries.BLOCK.getValue(id.withPath(name + "_" + suffix));
+				Block variant = BuiltInRegistries.BLOCK.get(id.withPath(name + "_" + suffix));
 				if (variantShape(variant) == shape) {
 					return variant;
 				}
@@ -527,7 +564,7 @@ public final class BlockBrushPainter {
 			}
 
 			for (String candidate : candidates) {
-				Block candidateBlock = BuiltInRegistries.BLOCK.getValue(BuiltInRegistries.BLOCK.getKey(block).withPath(candidate));
+				Block candidateBlock = BuiltInRegistries.BLOCK.get(BuiltInRegistries.BLOCK.getKey(block).withPath(candidate));
 				// Only accept a full block that really leads back here. Full: materials are (planks, wool, bricks),
 				// while a same-named plant is not (bamboo for bamboo_shelf, which should be bamboo_planks). Leading
 				// back also rules out air, which is what a missing id gives.
