@@ -143,6 +143,9 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		);
 
 		this.showPatternWidgets();
+		// A slot group takes every click inside the box around its slots, and the Target List button and the weight
+		// boxes lie in that box. Making the groups again puts them after these widgets, which then get clicks first.
+		this.updateSlotWidgets();
 	}
 
 	private int clusterSizeY() {
