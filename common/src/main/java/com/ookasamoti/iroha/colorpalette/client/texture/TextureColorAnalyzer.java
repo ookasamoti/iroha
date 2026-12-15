@@ -6,11 +6,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.resources.metadata.animation.AnimationFrame;
 import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
-import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -79,21 +78,21 @@ public final class TextureColorAnalyzer {
 	 */
 	public static Map<Direction, FaceTexture> collectFaceTextures(BlockState state) {
 		Minecraft mc = Minecraft.getInstance();
-		BlockStateModel model = mc.getModelManager().getBlockStateModelSet().get(state);
+		BlockStateModel model = mc.getModelManager().getBlockModelShaper().getBlockModel(state);
 
-		List<BlockStateModelPart> parts = new ArrayList<>();
+		List<BlockModelPart> parts = new ArrayList<>();
 		model.collectParts(RandomSource.create(GEOMETRY_SEED), parts);
 
 		Map<Direction, FaceTexture> result = new LinkedHashMap<>();
 		for (Direction direction : FACE_PRIORITY) {
-			for (BlockStateModelPart part : parts) {
+			for (BlockModelPart part : parts) {
 				List<BakedQuad> quads = part.getQuads(direction);
 				if (quads.isEmpty()) {
 					continue;
 				}
 				BakedQuad quad = quads.get(0);
-				TextureAtlasSprite sprite = quad.materialInfo().sprite();
-				int tintIndex = quad.materialInfo().tintIndex();
+				TextureAtlasSprite sprite = quad.sprite();
+				int tintIndex = quad.tintIndex();
 				result.put(direction, new FaceTexture(sprite.contents().name(), sprite, tintIndex));
 				break;
 			}
@@ -147,11 +146,10 @@ public final class TextureColorAnalyzer {
 	}
 
 	private static int applyTint(BlockState state, int tintIndex, int rawColor) {
-		BlockTintSource tintSource = Minecraft.getInstance().getBlockColors().getTintSource(state, tintIndex);
-		if (tintSource == null) {
+		int tint = Minecraft.getInstance().getBlockColors().getColor(state, null, null, tintIndex);
+		if (tint == -1) {
 			return rawColor;
 		}
-		int tint = tintSource.color(state);
 		int r = ARGB.red(rawColor) * ARGB.red(tint) / 255;
 		int g = ARGB.green(rawColor) * ARGB.green(tint) / 255;
 		int b = ARGB.blue(rawColor) * ARGB.blue(tint) / 255;

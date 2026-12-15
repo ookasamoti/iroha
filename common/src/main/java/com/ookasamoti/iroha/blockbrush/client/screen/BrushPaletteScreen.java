@@ -3,13 +3,13 @@ package com.ookasamoti.iroha.blockbrush.client.screen;
 import com.ookasamoti.iroha.menu.GhostEntryScreens;
 import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 
 /**
@@ -21,13 +21,23 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 	private static final int SELECTION_COLOR = 0xFFFFD84A;
 
 	public BrushPaletteScreen(final BrushPaletteMenu menu, final Inventory inventory, final Component title) {
-		super(menu, inventory, title, 176, 114 + ROWS * 18);
+		super(menu, inventory, title);
+		this.imageWidth = 176;
+		this.imageHeight = 114 + ROWS * 18;
 		this.inventoryLabelY = this.imageHeight - 94;
 	}
 
+	/**
+	 * Shows the hovered slot's tooltip, which a container screen draws itself before Minecraft 26.1.
+	 */
 	@Override
-	public void extractBackground(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-		super.extractBackground(graphics, mouseX, mouseY, a);
+	public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float a) {
+		super.render(graphics, mouseX, mouseY, a);
+		this.renderTooltip(graphics, mouseX, mouseY);
+	}
+
+	@Override
+	protected void renderBg(final GuiGraphics graphics, final float a, final int mouseX, final int mouseY) {
 		int xo = (this.width - this.imageWidth) / 2;
 		int yo = (this.height - this.imageHeight) / 2;
 		graphics.blit(RenderPipelines.GUI_TEXTURED, CONTAINER_BACKGROUND, xo, yo, 0.0F, 0.0F, this.imageWidth, ROWS * 18 + 17, 256, 256);
@@ -47,7 +57,7 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 	 * Hotkey + click on a ghost slot selects it; any other click moves entries (see GhostEntryMenu).
 	 */
 	@Override
-	protected void slotClicked(final Slot slot, final int slotId, final int buttonNum, final ContainerInput containerInput) {
+	protected void slotClicked(final Slot slot, final int slotId, final int buttonNum, final ClickType containerInput) {
 		if (!GhostEntryScreens.selectWithHotkey(this.minecraft, this.menu, slot, containerInput)) {
 			super.slotClicked(slot, slotId, buttonNum, containerInput);
 		}

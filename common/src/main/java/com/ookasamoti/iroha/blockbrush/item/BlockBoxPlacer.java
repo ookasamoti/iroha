@@ -105,16 +105,36 @@ public final class BlockBoxPlacer {
 		@Override
 		protected Boolean computeValue(final Class<?> type) {
 			for (Class<?> current = type; current != null && current != BlockBehaviour.class; current = current.getSuperclass()) {
-				for (Method method : current.getDeclaredMethods()) {
-					if (method.getName().equals("neighborChanged")) {
-						return true;
-					}
+				try {
+					current.getDeclaredMethod(NEIGHBOR_CHANGED.getName(), NEIGHBOR_CHANGED.getParameterTypes());
+					return true;
+				} catch (NoSuchMethodException e) {
+					// Not overridden here
 				}
 			}
 
 			return false;
 		}
 	};
+
+	/**
+	 * BlockBehaviour#neighborChanged, found by its parameters as its name differs once obfuscated or remapped.
+	 */
+	private static final Method NEIGHBOR_CHANGED = neighborChanged();
+
+	private static Method neighborChanged() {
+		Class<?>[] parameters = {
+			BlockState.class, net.minecraft.world.level.Level.class, BlockPos.class, Block.class,
+			net.minecraft.world.level.redstone.Orientation.class, boolean.class
+		};
+		for (Method method : BlockBehaviour.class.getDeclaredMethods()) {
+			if (method.getReturnType() == void.class && java.util.Arrays.equals(method.getParameterTypes(), parameters)) {
+				return method;
+			}
+		}
+
+		throw new IllegalStateException("BlockBehaviour#neighborChanged not found");
+	}
 
 	private BlockBoxPlacer() {
 	}

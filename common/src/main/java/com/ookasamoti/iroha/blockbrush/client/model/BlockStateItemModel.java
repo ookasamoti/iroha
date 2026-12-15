@@ -17,19 +17,19 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.block.model.ItemTransform;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.item.BlockModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.ResolvableModel;
 import net.minecraft.client.resources.model.ResolvedModel;
-import net.minecraft.client.resources.model.cuboid.ItemTransforms;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.ItemQuads;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -41,8 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
-import org.joml.Matrix4f;
-import org.joml.Matrix4fc;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
@@ -62,20 +61,19 @@ public class BlockStateItemModel implements ItemModel {
 
 	private final ItemTransforms transforms;
 	private final boolean usesBlockLight;
-	private final Matrix4fc transformation;
 	/**
 	 * Models are baked again on every resource reload, which also drops this cache.
 	 */
 	private final Map<BlockState, Baked> byState = new HashMap<>();
 	/**
-	 * The transformation raised by each hand offset in use, so drawing in the hand allocates nothing per frame.
+	 * The display transforms raised by each hand offset in use, by display context, so drawing in the hand allocates
+	 * nothing per frame.
 	 */
-	private final Map<Float, Matrix4fc> heldTransformations = new HashMap<>();
+	private final Map<Float, Map<ItemDisplayContext, ItemTransform>> heldTransforms = new HashMap<>();
 
-	private BlockStateItemModel(final ItemTransforms transforms, final boolean usesBlockLight, final Matrix4fc transformation) {
+	private BlockStateItemModel(final ItemTransforms transforms, final boolean usesBlockLight) {
 		this.transforms = transforms;
 		this.usesBlockLight = usesBlockLight;
-		this.transformation = new Matrix4f(transformation);
 	}
 
 	@Override
@@ -106,23 +104,23 @@ public class BlockStateItemModel implements ItemModel {
 
 		output.appendModelIdentityElement(this);
 		output.appendModelIdentityElement(state);
-		Matrix4fc transform = isHeld(displayContext) && baked.handOffset() != 0.0F
-			? this.heldTransformations.computeIfAbsent(baked.handOffset(), offset -> new Matrix4f(this.transformation).translate(0.0F, offset, 0.0F))
-			: this.transformation;
+		ItemTransform transform = isHeld(displayContext) && baked.handOffset() != 0.0F
+			? this.heldTransforms.computeIfAbsent(baked.handOffset(), offset -> new HashMap<>())
+				.computeIfAbsent(displayContext, context -> raised(this.transforms.getTransform(context), baked.handOffset()))
+			: this.transforms.getTransform(displayContext);
 		if (!baked.quads().isEmpty()) {
-			ItemStackRenderState.LayerRenderState layer = this.newLayer(output, baked, displayContext, transform);
-			for (int tint : baked.tints()) {
-				layer.tintLayers().add(tint);
-			}
-
-			layer.setQuads(baked.quads());
+			ItemStackRenderState.LayerRenderState layer = this.newLayer(output, baked, transform);
+			int[] tints = layer.prepareTintLayers(baked.tints().length);
+			System.arraycopy(baked.tints(), 0, tints, 0, baked.tints().length);
+			layer.setRenderType(baked.renderType());
+			layer.prepareQuadList().addAll(baked.quads());
 		}
 
 		if (!baked.shaded().quads().isEmpty()) {
-			this.newLayer(output, baked, displayContext, transform).setupSpecialModel(ShadedQuadRenderer.INSTANCE, baked.shaded());
+			this.newLayer(output, baked, transform).setupSpecialModel(ShadedQuadRenderer.INSTANCE, baked.shaded());
 		}
 
-		if (baked.model().hasMaterialFlag(BakedQuad.FLAG_ANIMATED)) {
+		if (baked.animated()) {
 			output.setAnimated();
 		}
 	}
@@ -149,34 +147,43 @@ public class BlockStateItemModel implements ItemModel {
 			|| displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
 	}
 
-	private ItemStackRenderState.LayerRenderState newLayer(
-		final ItemStackRenderState output, final Baked baked, final ItemDisplayContext displayContext, final Matrix4fc transform
-	) {
+	private ItemStackRenderState.LayerRenderState newLayer(final ItemStackRenderState output, final Baked baked, final ItemTransform transform) {
 		ItemStackRenderState.LayerRenderState layer = output.newLayer();
 		layer.setExtents(baked.extents());
-		layer.setLocalTransform(transform);
 		layer.setUsesBlockLight(this.usesBlockLight);
-		layer.setParticleMaterial(baked.model().particleMaterial());
-		layer.setItemTransform(this.transforms.getTransform(displayContext));
+		layer.setParticleIcon(baked.model().particleIcon());
+		layer.setTransform(transform);
 		return layer;
+	}
+
+	/**
+	 * The display transform with the model raised by offset in model space. The transform scales and rotates the model
+	 * after its translation, so the raise is turned and scaled the same way and added to the translation.
+	 */
+	private static ItemTransform raised(final ItemTransform transform, final float offset) {
+		Vector3f raise = new Vector3f(0.0F, offset, 0.0F).mul(transform.scale());
+		new Quaternionf().rotationXYZ(
+			(float) Math.toRadians(transform.rotation().x()), (float) Math.toRadians(transform.rotation().y()), (float) Math.toRadians(transform.rotation().z())
+		).transform(raise);
+		return new ItemTransform(transform.rotation(), raise.add(transform.translation()), transform.scale());
 	}
 
 	private static Baked bakeState(final BlockState state) {
 		Minecraft minecraft = Minecraft.getInstance();
-		BlockStateModel model = minecraft.getModelManager().getBlockStateModelSet().get(state);
-		List<BlockStateModelPart> parts = new ArrayList<>();
+		BlockStateModel model = minecraft.getModelManager().getBlockModelShaper().getBlockModel(state);
+		List<BlockModelPart> parts = new ArrayList<>();
 		model.collectParts(RandomSource.create(42L), parts);
 
 		List<BakedQuad> all = new ArrayList<>();
 		List<BakedQuad> plain = new ArrayList<>();
 		List<BakedQuad> shaded = new ArrayList<>();
 		int maxTint = -1;
-		for (BlockStateModelPart part : parts) {
+		for (BlockModelPart part : parts) {
 			for (Direction direction : QUAD_DIRECTIONS) {
 				for (BakedQuad quad : part.getQuads(direction)) {
 					all.add(quad);
 					(shadeDirection(quad) == null ? plain : shaded).add(quad);
-					maxTint = Math.max(maxTint, quad.materialInfo().tintIndex());
+					maxTint = Math.max(maxTint, quad.tintIndex());
 				}
 			}
 		}
@@ -185,14 +192,17 @@ public class BlockStateItemModel implements ItemModel {
 		BlockColors blockColors = minecraft.getBlockColors();
 		int[] tints = new int[maxTint + 1];
 		for (int tintIndex = 0; tintIndex <= maxTint; tintIndex++) {
-			BlockTintSource source = blockColors.getTintSource(state, tintIndex);
-			tints[tintIndex] = source == null ? -1 : ARGB.opaque(source.color(state));
+			int color = blockColors.getColor(state, null, null, tintIndex);
+			tints[tintIndex] = color == -1 ? -1 : ARGB.opaque(color);
 		}
 
 		List<BakedQuad> allQuads = List.copyOf(all);
+		RenderType renderType = ItemBlockRenderTypes.getRenderType(state);
+		boolean animated = allQuads.stream().anyMatch(quad -> quad.sprite().contents().isAnimated());
 		return new Baked(
-			model, ItemQuads.split(plain), ShadedQuads.of(shaded, tints),
-			Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads)), tints, handOffset(allQuads), stateProperties(state)
+			model, List.copyOf(plain), ShadedQuads.of(shaded, tints, renderType),
+			Suppliers.memoize(() -> BlockModelWrapper.computeExtents(allQuads)), tints, handOffset(allQuads), stateProperties(state),
+			renderType, animated
 		);
 	}
 
@@ -220,11 +230,6 @@ public class BlockStateItemModel implements ItemModel {
 	 * as the flower pots Sodium replaces) still mark those with the old "shade": false, which 26.3 no longer reads.
 	 */
 	private static @Nullable Direction shadeDirection(final BakedQuad quad) {
-		Direction override = quad.materialInfo().shadeDirectionOverride();
-		if (override != null) {
-			return override;
-		}
-
 		Vector3f normal = new Vector3f(quad.position(1)).sub(quad.position(0))
 			.cross(new Vector3f(quad.position(2)).sub(quad.position(0)));
 		if (normal.lengthSquared() < 1.0E-8F) {
@@ -241,8 +246,8 @@ public class BlockStateItemModel implements ItemModel {
 	 * @param stateProperties the state as a block_state component, for entries drawn as their item
 	 */
 	private record Baked(
-		BlockStateModel model, ItemQuads quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset,
-		BlockItemStateProperties stateProperties
+		BlockStateModel model, List<BakedQuad> quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset,
+		BlockItemStateProperties stateProperties, RenderType renderType, boolean animated
 	) {
 		boolean isEmpty() {
 			return this.quads.isEmpty() && this.shaded.quads().isEmpty();
@@ -255,12 +260,11 @@ public class BlockStateItemModel implements ItemModel {
 	 * direction it is lit as and its tint, all worked out once when the state is first drawn.
 	 */
 	private record ShadedQuads(List<BakedQuad> quads, Map<RenderType, List<ShadedQuad>> byRenderType) {
-		static ShadedQuads of(final List<BakedQuad> quads, final int[] tints) {
+		static ShadedQuads of(final List<BakedQuad> quads, final int[] tints, final RenderType renderType) {
 			Map<RenderType, List<ShadedQuad>> byRenderType = new LinkedHashMap<>();
 			for (BakedQuad quad : quads) {
-				BakedQuad.MaterialInfo material = quad.materialInfo();
-				int color = material.isTinted() && material.tintIndex() < tints.length ? tints[material.tintIndex()] : -1;
-				byRenderType.computeIfAbsent(material.itemRenderType(), type -> new ArrayList<>())
+				int color = quad.isTinted() && quad.tintIndex() < tints.length ? tints[quad.tintIndex()] : -1;
+				byRenderType.computeIfAbsent(renderType, type -> new ArrayList<>())
 					.add(new ShadedQuad(quad, shadeDirection(quad).getUnitVec3f(), color));
 			}
 
@@ -281,6 +285,7 @@ public class BlockStateItemModel implements ItemModel {
 		@Override
 		public void submit(
 			final @Nullable ShadedQuads argument,
+			final ItemDisplayContext displayContext,
 			final PoseStack poseStack,
 			final SubmitNodeCollector submitNodeCollector,
 			final int lightCoords,
@@ -334,9 +339,9 @@ public class BlockStateItemModel implements ItemModel {
 		}
 
 		@Override
-		public ItemModel bake(final ItemModel.BakingContext context, final Matrix4fc transformation) {
+		public ItemModel bake(final ItemModel.BakingContext context) {
 			ResolvedModel model = context.blockModelBaker().getModel(TRANSFORMS_MODEL);
-			return new BlockStateItemModel(model.getTopTransforms(), model.getTopGuiLight().lightLikeBlock(), transformation);
+			return new BlockStateItemModel(model.getTopTransforms(), model.getTopGuiLight().lightLikeBlock());
 		}
 	}
 }

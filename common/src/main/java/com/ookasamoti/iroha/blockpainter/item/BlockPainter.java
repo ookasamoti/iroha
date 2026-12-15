@@ -159,7 +159,7 @@ public final class BlockPainter {
 			PainterSettings settings = PainterSettings.of(painter);
 			PainterSettings.Options options = settings.options().withRadius(settings.options().radius() + Integer.signum(delta));
 			painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withOptions(options));
-			player.sendOverlayMessage(Component.translatable("iroha.block_painter.radius.value", options.radius()));
+			player.displayClientMessage(Component.translatable("iroha.block_painter.radius.value", options.radius()), true);
 		}
 	}
 
@@ -176,7 +176,7 @@ public final class BlockPainter {
 		painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings);
 		int slot = settings.selectedSlot();
 		if (slot >= 0 && !settings.items().get(slot).isEmpty()) {
-			player.sendOverlayMessage(settings.items().get(slot).getHoverName());
+			player.displayClientMessage(settings.items().get(slot).getHoverName(), true);
 		}
 	}
 
@@ -212,7 +212,7 @@ public final class BlockPainter {
 		int empty = -1;
 		for (int slot = pattern.firstSlot(); slot < pattern.firstSlot() + pattern.rows(); slot++) {
 			if (ItemStack.isSameItem(items.get(slot), entry)) {
-				player.sendOverlayMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()));
+				player.displayClientMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()), true);
 				return;
 			}
 
@@ -222,13 +222,13 @@ public final class BlockPainter {
 		}
 
 		if (empty < 0) {
-			player.sendOverlayMessage(Component.translatable("iroha.block_painter.rows_full"));
+			player.displayClientMessage(Component.translatable("iroha.block_painter.rows_full"), true);
 			return;
 		}
 
 		items.set(empty, entry);
 		painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withItems(items));
-		player.sendOverlayMessage(entry.getHoverName());
+		player.displayClientMessage(entry.getHoverName(), true);
 	}
 
 	public static void openMenu(final ServerPlayer player) {

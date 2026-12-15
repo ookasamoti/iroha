@@ -12,6 +12,6 @@ public final class PaletteBlockClient {
 	}
 
 	public static void openScreen(final PaletteBlockEntity blockEntity) {
-		Minecraft.getInstance().gui.setScreen(new PaletteBlockScreen(blockEntity));
+		Minecraft.getInstance().setScreen(new PaletteBlockScreen(blockEntity));
 	}
 }

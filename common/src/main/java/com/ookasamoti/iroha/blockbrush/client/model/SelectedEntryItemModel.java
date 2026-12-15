@@ -12,7 +12,6 @@ import net.minecraft.client.resources.model.ResolvableModel;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -63,8 +62,8 @@ public class SelectedEntryItemModel implements ItemModel {
 		}
 
 		@Override
-		public ItemModel bake(final ItemModel.BakingContext context, final Matrix4fc transformation) {
-			return new SelectedEntryItemModel(this.fallback.bake(context, transformation));
+		public ItemModel bake(final ItemModel.BakingContext context) {
+			return new SelectedEntryItemModel(this.fallback.bake(context));
 		}
 	}
 }
