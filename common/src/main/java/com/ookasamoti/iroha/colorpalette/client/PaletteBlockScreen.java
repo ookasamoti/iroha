@@ -138,13 +138,13 @@ public class PaletteBlockScreen extends Screen {
 		IrohaPayloads.sendToServer(new PaletteBlockUpdatePayload(
 			this.blockEntity.getBlockPos(), this.settings(), this.filter(), action
 		));
-		this.minecraft.gui.setScreen(null);
+		this.minecraft.setScreen(null);
 	}
 
 	private void onGenerate() {
 		// テクスチャ解析はクライアントで行い、結果を設定と一緒に生成リクエストとして送る。設定の保存もサーバーがそこで行う。
 		ClientPaletteGenerator.generate(this.blockEntity.getBlockPos(), this.filter(), this.settings());
-		this.minecraft.gui.setScreen(null);
+		this.minecraft.setScreen(null);
 	}
 
 	@Override

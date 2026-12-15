@@ -29,7 +29,6 @@ import net.minecraft.client.resources.model.ResolvableModel;
 import net.minecraft.client.resources.model.ResolvedModel;
 import net.minecraft.client.resources.model.cuboid.ItemTransforms;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -115,7 +114,7 @@ public class BlockStateItemModel implements ItemModel {
 				layer.tintLayers().add(tint);
 			}
 
-			layer.setQuads(baked.quads());
+			layer.prepareQuadList().addAll(baked.quads());
 		}
 
 		if (!baked.shaded().quads().isEmpty()) {
@@ -191,7 +190,7 @@ public class BlockStateItemModel implements ItemModel {
 
 		List<BakedQuad> allQuads = List.copyOf(all);
 		return new Baked(
-			model, ItemQuads.split(plain), ShadedQuads.of(shaded, tints),
+			model, List.copyOf(plain), ShadedQuads.of(shaded, tints),
 			Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads)), tints, handOffset(allQuads), stateProperties(state)
 		);
 	}
@@ -220,11 +219,6 @@ public class BlockStateItemModel implements ItemModel {
 	 * as the flower pots Sodium replaces) still mark those with the old "shade": false, which 26.3 no longer reads.
 	 */
 	private static @Nullable Direction shadeDirection(final BakedQuad quad) {
-		Direction override = quad.materialInfo().shadeDirectionOverride();
-		if (override != null) {
-			return override;
-		}
-
 		Vector3f normal = new Vector3f(quad.position(1)).sub(quad.position(0))
 			.cross(new Vector3f(quad.position(2)).sub(quad.position(0)));
 		if (normal.lengthSquared() < 1.0E-8F) {
@@ -241,7 +235,7 @@ public class BlockStateItemModel implements ItemModel {
 	 * @param stateProperties the state as a block_state component, for entries drawn as their item
 	 */
 	private record Baked(
-		BlockStateModel model, ItemQuads quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset,
+		BlockStateModel model, List<BakedQuad> quads, ShadedQuads shaded, Supplier<Vector3fc[]> extents, int[] tints, float handOffset,
 		BlockItemStateProperties stateProperties
 	) {
 		boolean isEmpty() {

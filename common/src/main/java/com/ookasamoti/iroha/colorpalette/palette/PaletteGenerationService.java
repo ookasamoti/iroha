@@ -5,7 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
@@ -198,7 +198,7 @@ public final class PaletteGenerationService {
 	 * 合わせている。
 	 */
 	public static UUID spawnDisplay(ServerLevel level, Vec3 pos, BlockState state) {
-		Display.BlockDisplay display = new Display.BlockDisplay(EntityTypes.BLOCK_DISPLAY, level);
+		Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
 		display.setPos(pos.x() + 0.5, pos.y(), pos.z() + 0.5);
 		((BlockDisplayAccessor) display).iroha$setBlockState(state);
 		DisplayAccessor accessor = (DisplayAccessor) display;
