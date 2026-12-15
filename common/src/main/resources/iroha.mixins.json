@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.ookasamoti.iroha.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BlockDisplayAccessor",
     "BlockItemMixin",
@@ -15,8 +15,6 @@
   "client": [
     "GameTestBlockHighlightRendererMixin",
     "GuiGraphicsExtractorMixin",
-    "GuiItemRenderStateMixin",
-    "GuiRendererMixin",
     "KeyMappingAccessor",
     "MinecraftMixin",
     "MouseHandlerMixin",

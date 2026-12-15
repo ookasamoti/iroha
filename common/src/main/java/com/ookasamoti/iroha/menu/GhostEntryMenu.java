@@ -4,7 +4,7 @@ import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -66,7 +66,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 	}
 
 	@Override
-	public void clicked(final int slotIndex, final int buttonNum, final ContainerInput containerInput, final Player player) {
+	public void clicked(final int slotIndex, final int buttonNum, final ClickType containerInput, final Player player) {
 		if (this.isGhostSlot(slotIndex)) {
 			this.clickGhost(this.slots.get(slotIndex), buttonNum, containerInput, player);
 			return;
@@ -74,7 +74,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 
 		if (isGhost(this.getCarried())) {
 			// Outside the window deletes the entry; nowhere else takes it
-			if (slotIndex == SLOT_CLICKED_OUTSIDE && containerInput == ContainerInput.PICKUP) {
+			if (slotIndex == SLOT_CLICKED_OUTSIDE && containerInput == ClickType.PICKUP) {
 				this.setCarried(ItemStack.EMPTY);
 				this.pickedFrom = -1;
 			}
@@ -82,11 +82,11 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 			return;
 		}
 
-		if (this.isOwnToolSlot(slotIndex, player) || containerInput == ContainerInput.SWAP && buttonNum == player.getInventory().getSelectedSlot()) {
+		if (this.isOwnToolSlot(slotIndex, player) || containerInput == ClickType.SWAP && buttonNum == player.getInventory().selected) {
 			return;
 		}
 
-		if (containerInput == ContainerInput.QUICK_MOVE && slotIndex >= 0) {
+		if (containerInput == ClickType.QUICK_MOVE && slotIndex >= 0) {
 			this.quickAdd(this.slots.get(slotIndex).getItem());
 			return;
 		}
@@ -94,7 +94,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 		super.clicked(slotIndex, buttonNum, containerInput, player);
 	}
 
-	private void clickGhost(final Slot slot, final int buttonNum, final ContainerInput containerInput, final Player player) {
+	private void clickGhost(final Slot slot, final int buttonNum, final ClickType containerInput, final Player player) {
 		if (!slot.isActive()) {
 			return;
 		}
@@ -166,7 +166,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 		}
 
 		Slot slot = this.slots.get(slotIndex);
-		return slot.container == player.getInventory() && slot.getContainerSlot() == player.getInventory().getSelectedSlot();
+		return slot.container == player.getInventory() && slot.getContainerSlot() == player.getInventory().selected;
 	}
 
 	@Override

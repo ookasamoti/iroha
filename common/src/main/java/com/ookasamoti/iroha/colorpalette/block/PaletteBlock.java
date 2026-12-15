@@ -1,7 +1,9 @@
 package com.ookasamoti.iroha.colorpalette.block;
 
 import com.ookasamoti.iroha.colorpalette.client.PaletteBlockClient;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -18,8 +20,24 @@ import net.minecraft.world.phys.BlockHitResult;
  * ストラクチャーブロックと同じく、クリエイティブかつゲームマスター権限を持つプレイヤーだけが扱える。
  */
 public class PaletteBlock extends BaseEntityBlock implements GameMasterBlock {
+	public static final MapCodec<PaletteBlock> CODEC = simpleCodec(PaletteBlock::new);
+
 	public PaletteBlock(final BlockBehaviour.Properties properties) {
 		super(properties);
+	}
+
+	@Override
+	protected MapCodec<PaletteBlock> codec() {
+		return CODEC;
+	}
+
+	@Override
+	protected void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState, final boolean movedByPiston) {
+		if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
+			PaletteBlockEntity.removed(serverLevel, pos);
+		}
+
+		super.onRemove(state, level, pos, newState, movedByPiston);
 	}
 
 	@Override

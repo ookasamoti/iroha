@@ -13,7 +13,7 @@ import com.ookasamoti.iroha.colorpalette.client.ClientHighlightState;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -25,9 +25,8 @@ public class IrohaFabricClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ItemModels.ID_MAPPER.put(Iroha.id("block_state"), BlockStateItemModel.Unbaked.MAP_CODEC);
 		ItemModels.ID_MAPPER.put(Iroha.id("selected_entry"), SelectedEntryItemModel.Unbaked.MAP_CODEC);
-		KeyMapping.Category.register(BlockBrushClient.CATEGORY.id());
-		KeyMappingHelper.registerKeyMapping(BlockBrushClient.PALETTE_KEY);
-		KeyMappingHelper.registerKeyMapping(BlockPainterClient.RADIUS_KEY);
+		KeyBindingHelper.registerKeyBinding(BlockBrushClient.PALETTE_KEY);
+		KeyBindingHelper.registerKeyBinding(BlockPainterClient.RADIUS_KEY);
 		MenuScreens.register(IrohaMenus.BRUSH_PALETTE, BrushPaletteScreen::new);
 		MenuScreens.register(IrohaMenus.BLOCK_PAINTER, BlockPainterScreen::new);
 		ClientTickEvents.END_CLIENT_TICK.register(BlockBrushClient::onEndTick);

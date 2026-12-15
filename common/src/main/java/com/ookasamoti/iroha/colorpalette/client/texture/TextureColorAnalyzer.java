@@ -6,13 +6,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.resources.metadata.animation.AnimationFrame;
 import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
-import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
@@ -44,7 +42,7 @@ public final class TextureColorAnalyzer {
 	private TextureColorAnalyzer() {
 	}
 
-	public record FaceTexture(Identifier textureId, TextureAtlasSprite sprite, int tintIndex) {
+	public record FaceTexture(ResourceLocation textureId, TextureAtlasSprite sprite, int tintIndex) {
 	}
 
 	/**
@@ -52,7 +50,7 @@ public final class TextureColorAnalyzer {
 	 * multiFace: このブロックが複数の異なるテクスチャを持つ場合true（面ハイライトを表示すべきかの判定に使う）。
 	 * overallAverageArgb: 6面すべての色の平均（同一座標での重複解決時に、面の均一性を比較する指標として使う）。
 	 */
-	public record TextureEntry(Identifier textureId, int argb, Direction direction, boolean multiFace, int overallAverageArgb) {
+	public record TextureEntry(ResourceLocation textureId, int argb, Direction direction, boolean multiFace, int overallAverageArgb) {
 	}
 
 	/**
@@ -67,7 +65,7 @@ public final class TextureColorAnalyzer {
 	 * アニメーションテクスチャは.mcmetaの読み込みも伴うので効果が大きい。
 	 */
 	public static final class ColorCache {
-		private final Map<Identifier, Integer> rawColors = new HashMap<>();
+		private final Map<ResourceLocation, Integer> rawColors = new HashMap<>();
 
 		int rawColor(TextureAtlasSprite sprite) {
 			return this.rawColors.computeIfAbsent(sprite.contents().name(), name -> averageColor(sprite));
@@ -79,24 +77,18 @@ public final class TextureColorAnalyzer {
 	 */
 	public static Map<Direction, FaceTexture> collectFaceTextures(BlockState state) {
 		Minecraft mc = Minecraft.getInstance();
-		BlockStateModel model = mc.getModelManager().getBlockStateModelSet().get(state);
-
-		List<BlockStateModelPart> parts = new ArrayList<>();
-		model.collectParts(RandomSource.create(GEOMETRY_SEED), parts);
+		BakedModel model = mc.getModelManager().getBlockModelShaper().getBlockModel(state);
 
 		Map<Direction, FaceTexture> result = new LinkedHashMap<>();
 		for (Direction direction : FACE_PRIORITY) {
-			for (BlockStateModelPart part : parts) {
-				List<BakedQuad> quads = part.getQuads(direction);
-				if (quads.isEmpty()) {
-					continue;
-				}
-				BakedQuad quad = quads.get(0);
-				TextureAtlasSprite sprite = quad.materialInfo().sprite();
-				int tintIndex = quad.materialInfo().tintIndex();
-				result.put(direction, new FaceTexture(sprite.contents().name(), sprite, tintIndex));
-				break;
+			List<BakedQuad> quads = model.getQuads(state, direction, RandomSource.create(GEOMETRY_SEED));
+			if (quads.isEmpty()) {
+				continue;
 			}
+			BakedQuad quad = quads.get(0);
+			TextureAtlasSprite sprite = quad.getSprite();
+			int tintIndex = quad.getTintIndex();
+			result.put(direction, new FaceTexture(sprite.contents().name(), sprite, tintIndex));
 		}
 		return result;
 	}
@@ -109,8 +101,8 @@ public final class TextureColorAnalyzer {
 		Map<Direction, FaceTexture> faces = collectFaceTextures(state);
 
 		// テクスチャ単位の最終色（tint適用済み）を先に計算する。
-		Map<Identifier, Integer> colorByTexture = new LinkedHashMap<>();
-		Map<Identifier, Direction> representativeDirection = new LinkedHashMap<>();
+		Map<ResourceLocation, Integer> colorByTexture = new LinkedHashMap<>();
+		Map<ResourceLocation, Direction> representativeDirection = new LinkedHashMap<>();
 		for (Map.Entry<Direction, FaceTexture> entry : faces.entrySet()) {
 			FaceTexture face = entry.getValue();
 			colorByTexture.computeIfAbsent(face.textureId(), id -> {
@@ -136,7 +128,7 @@ public final class TextureColorAnalyzer {
 		int overallAverageArgb = ARGB.color(255, (int) (sumR / faceCount), (int) (sumG / faceCount), (int) (sumB / faceCount));
 
 		List<TextureEntry> entries = new ArrayList<>();
-		for (Map.Entry<Identifier, Integer> entry : colorByTexture.entrySet()) {
+		for (Map.Entry<ResourceLocation, Integer> entry : colorByTexture.entrySet()) {
 			Direction direction = representativeDirection.get(entry.getKey());
 			entries.add(new TextureEntry(entry.getKey(), entry.getValue(), direction, multiFace, overallAverageArgb));
 		}
@@ -147,11 +139,10 @@ public final class TextureColorAnalyzer {
 	}
 
 	private static int applyTint(BlockState state, int tintIndex, int rawColor) {
-		BlockTintSource tintSource = Minecraft.getInstance().getBlockColors().getTintSource(state, tintIndex);
-		if (tintSource == null) {
+		int tint = Minecraft.getInstance().getBlockColors().getColor(state, null, null, tintIndex);
+		if (tint == -1) {
 			return rawColor;
 		}
-		int tint = tintSource.color(state);
 		int r = ARGB.red(rawColor) * ARGB.red(tint) / 255;
 		int g = ARGB.green(rawColor) * ARGB.green(tint) / 255;
 		int b = ARGB.blue(rawColor) * ARGB.blue(tint) / 255;
@@ -236,7 +227,7 @@ public final class TextureColorAnalyzer {
 	 *   時間平均ではその表示時間を今のフレームと次のフレームに半分ずつ配分したのと同じになる
 	 * .mcmetaが読めない場合は、全フレームを均等に扱う。
 	 */
-	private static double[] frameWeights(Identifier spriteName, int frameCount) {
+	private static double[] frameWeights(ResourceLocation spriteName, int frameCount) {
 		double[] weights = new double[frameCount];
 		weights[0] = 1;
 		if (frameCount <= 1) {
