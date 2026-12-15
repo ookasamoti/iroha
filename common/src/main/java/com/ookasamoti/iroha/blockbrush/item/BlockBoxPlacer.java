@@ -22,7 +22,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -364,15 +364,19 @@ public final class BlockBoxPlacer {
 	 * but knows nothing about this placement.
 	 */
 	private static void playPlaceSound(final ServerPlayer player, final BlockPos pos, final BlockState state, final boolean forOthers) {
-		SoundType soundType = state.getSoundType();
-		float volume = (soundType.getVolume() + 1.0F) / 2.0F;
-		float pitch = soundType.getPitch() * 0.8F;
+		BlockSoundSet sounds = state.getSounds(player.level());
+		if (sounds.placeSound().isEmpty()) {
+			return;
+		}
+
+		float volume = (sounds.volume() + 1.0F) / 2.0F;
+		float pitch = sounds.pitch() * 0.8F;
 		if (forOthers) {
-			player.level().playSound(player, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, volume, pitch);
+			player.level().playSound(player, pos, sounds.placeSound().get(), SoundSource.BLOCKS, volume, pitch);
 		}
 
 		player.connection.send(new ClientboundSoundPacket(
-			BuiltInRegistries.SOUND_EVENT.wrapAsHolder(soundType.getPlaceSound()), SoundSource.BLOCKS,
+			sounds.placeSound().get(), SoundSource.BLOCKS,
 			pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, volume, pitch, player.getRandom().nextLong()
 		));
 	}

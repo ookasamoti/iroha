@@ -173,8 +173,8 @@ public class PaletteBlockScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+	public void extractRenderState(final GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		graphics.centeredText(this.font, this.title, this.width / 2, 10, -1);
 		graphics.centeredText(this.font, this.blockEntity.hasPalette() ? STATUS_GENERATED : STATUS_NONE, this.width / 2, 26, LABEL_COLOR);
 	}
@@ -189,7 +189,7 @@ public class PaletteBlockScreen extends Screen {
 		private final IntConsumer onChange;
 
 		IntSlider(final int x, final int y, final int width, final Component label, final int min, final int max, final int initial, final IntConsumer onChange) {
-			super(x, y, width, 20, Component.empty(), (double) (Mth.clamp(initial, min, max) - min) / (max - min));
+			super(x, y, width, 20, Component.empty(), (double) (Math.clamp(initial, min, max) - min) / (max - min));
 			this.label = label;
 			this.min = min;
 			this.max = max;

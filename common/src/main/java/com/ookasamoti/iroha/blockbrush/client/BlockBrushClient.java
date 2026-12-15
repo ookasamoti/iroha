@@ -67,7 +67,7 @@ public final class BlockBrushClient {
 
 	public static void onEndTick(final Minecraft minecraft) {
 		tick++;
-		BlockPainterClient.onEndTick();
+		BlockPainterClient.onEndTick(minecraft);
 	}
 
 	/**

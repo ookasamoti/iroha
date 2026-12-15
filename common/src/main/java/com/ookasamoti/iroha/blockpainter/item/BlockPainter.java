@@ -25,7 +25,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -75,8 +75,7 @@ public final class BlockPainter {
 		}
 
 		LAST_PAINT.put(player.getUUID(), new Undo(level.dimension(), changes));
-		SoundType soundType = level.getBlockState(changes.getFirst().pos()).getSoundType();
-		level.playSound(null, reachable.getLast(), soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+		playPlaceSound(level, reachable.getLast(), level.getBlockState(changes.getFirst().pos()));
 	}
 
 	/**
@@ -134,8 +133,12 @@ public final class BlockPainter {
 		}
 
 		restore(level, undo.changes());
-		SoundType soundType = undo.changes().getFirst().old().getSoundType();
-		level.playSound(null, undo.changes().getFirst().pos(), soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+		playPlaceSound(level, undo.changes().getFirst().pos(), undo.changes().getFirst().old());
+	}
+
+	private static void playPlaceSound(final ServerLevel level, final BlockPos pos, final BlockState state) {
+		BlockSoundSet sounds = state.getSounds(level);
+		sounds.placeSound().ifPresent(sound -> level.playSound(null, pos, sound, SoundSource.BLOCKS, (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F));
 	}
 
 	static void restore(final ServerLevel level, final List<Change> changes) {

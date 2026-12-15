@@ -33,8 +33,8 @@ public record PaletteSettings(int saturationScale, int lightnessScale, boolean a
 	 */
 	public PaletteSettings clampToSliders() {
 		return new PaletteSettings(
-			Mth.clamp(saturationScale, MIN_SCALE, MAX_SATURATION_SCALE),
-			Mth.clamp(lightnessScale, MIN_SCALE, MAX_LIGHTNESS_SCALE),
+			Math.clamp(saturationScale, MIN_SCALE, MAX_SATURATION_SCALE),
+			Math.clamp(lightnessScale, MIN_SCALE, MAX_LIGHTNESS_SCALE),
 			align
 		);
 	}

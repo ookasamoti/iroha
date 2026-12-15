@@ -213,7 +213,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 	 */
 	public static class GhostSlot extends Slot {
 		public GhostSlot(final net.minecraft.world.Container container, final int slot, final int x, final int y) {
-			super(container, slot, x, y);
+			super(container, slot, x, y, Slot.Section.CONTAINER);
 		}
 
 		@Override

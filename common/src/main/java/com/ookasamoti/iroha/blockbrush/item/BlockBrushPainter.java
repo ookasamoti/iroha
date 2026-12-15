@@ -44,7 +44,7 @@ import net.minecraft.world.level.block.MossyCarpetBlock;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.ShelfBlock;
 import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.TorchBlock;
@@ -232,8 +232,8 @@ public final class BlockBrushPainter {
 			LAST_REPLACED.put(player.getUUID(), findBase(target.getBlock()));
 		}
 
-		SoundType soundType = replacement.getSoundType();
-		level.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+		BlockSoundSet sounds = replacement.getSounds(level);
+		sounds.placeSound().ifPresent(sound -> level.playSound(null, pos, sound, SoundSource.BLOCKS, (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F));
 	}
 
 	/**

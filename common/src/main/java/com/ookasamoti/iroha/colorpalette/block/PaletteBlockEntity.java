@@ -8,7 +8,7 @@ import com.ookasamoti.iroha.colorpalette.state.ColorPaletteSavedData;
 import com.ookasamoti.iroha.colorpalette.state.PaletteInstance;
 import com.ookasamoti.iroha.registry.IrohaBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -118,7 +118,7 @@ public class PaletteBlockEntity extends BlockEntity {
 	}
 
 	@Override
-	public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
+	public CompoundTag getUpdateTag(final HolderGetter.Provider registries) {
 		return this.saveCustomOnly(registries);
 	}
 }

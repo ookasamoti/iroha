@@ -22,14 +22,16 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.world.inventory.Slot;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -211,7 +213,7 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	}
 
 	private void showPatternWidgets() {
-		this.patternWidgets.forEach((pattern, widgets) -> widgets.forEach(widget -> widget.visible = pattern == this.options.pattern()));
+		this.patternWidgets.forEach((pattern, widgets) -> widgets.forEach(widget -> widget.setVisible(pattern == this.options.pattern())));
 	}
 
 	/**
@@ -237,11 +239,11 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	}
 
 	@Override
-	public void extractBackground(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-		super.extractBackground(graphics, mouseX, mouseY, a);
+	public void extractBackground(final GuiGraphicsExtractor graphics) {
+		super.extractBackground(graphics);
 		for (Slot slot : this.menu.slots) {
 			if (slot.isActive()) {
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 18, 18);
+				graphics.blitSprite(GuiPipeline.TEXTURED, SLOT_SPRITE, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 18, 18);
 			}
 		}
 
@@ -253,15 +255,27 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		}
 	}
 
+	/**
+	 * Rows the gradient does not reach are drawn dark, as on the icon.
+	 */
 	@Override
-	protected void extractSlot(final GuiGraphicsExtractor graphics, final Slot slot, final int mouseX, final int mouseY) {
-		// Rows the gradient does not reach are drawn dark, as on the icon
-		GuiItemTint.color = this.isUnusedGradientRow(slot.index) ? GuiItemTint.DARK : GuiItemTint.NONE;
-		try {
-			super.extractSlot(graphics, slot, mouseX, mouseY);
-		} finally {
-			GuiItemTint.color = GuiItemTint.NONE;
+	protected void updateSlotWidgets() {
+		List<SlotWidget> widgets = new ArrayList<>();
+		for (Slot slot : this.menu.slots) {
+			widgets.add(new SlotWidget(slot, this.minecraft, this.imageWidth, this.leftPos, this.topPos, SlotWidget.defaultTooltip(this.minecraft)) {
+				@Override
+				protected void extractWidgetRenderState(final GuiGraphicsExtractor graphics) {
+					GuiItemTint.color = BlockPainterScreen.this.isUnusedGradientRow(slot.index) ? GuiItemTint.DARK : GuiItemTint.NONE;
+					try {
+						super.extractWidgetRenderState(graphics);
+					} finally {
+						GuiItemTint.color = GuiItemTint.NONE;
+					}
+				}
+			});
 		}
+
+		this.setSlotWidgets(widgets);
 	}
 
 	private boolean isUnusedGradientRow(final int slotIndex) {
@@ -275,7 +289,7 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	}
 
 	@Override
-	protected void extractLabels(final GuiGraphicsExtractor graphics, final int xm, final int ym) {
+	protected void extractLabels(final GuiGraphicsExtractor graphics) {
 		graphics.centeredText(this.font, this.title, WIDTH / 2, 0, -1);
 		graphics.text(this.font, BLOCK_LABEL, 0, COLUMN_Y, LABEL_COLOR, false);
 		graphics.text(this.font, WEIGHT_LABEL, WEIGHT_X, COLUMN_Y, LABEL_COLOR, false);
@@ -307,7 +321,7 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		private final IntConsumer onChange;
 
 		IntSlider(final int x, final int y, final int width, final Component label, final int min, final int max, final int initial, final IntConsumer onChange) {
-			super(x, y, width, 20, Component.empty(), (double) (Mth.clamp(initial, min, max) - min) / (max - min));
+			super(x, y, width, 20, Component.empty(), (double) (Math.clamp(initial, min, max) - min) / (max - min));
 			this.label = label;
 			this.min = min;
 			this.max = max;
@@ -334,9 +348,9 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	 * Hotkey + click on a ghost slot selects it; any other click moves entries (see GhostEntryMenu).
 	 */
 	@Override
-	protected void slotClicked(final Slot slot, final int slotId, final int buttonNum, final ContainerInput containerInput) {
-		if (!GhostEntryScreens.selectWithHotkey(this.minecraft, this.menu, slot, containerInput)) {
-			super.slotClicked(slot, slotId, buttonNum, containerInput);
+	protected void slotClicked(final @Nullable SlotWidget slotWidget, final int slotId, final int buttonNum, final ContainerInput containerInput) {
+		if (!GhostEntryScreens.selectWithHotkey(this.minecraft, this.menu, slotWidget == null ? null : slotWidget.slot(), containerInput)) {
+			super.slotClicked(slotWidget, slotId, buttonNum, containerInput);
 		}
 	}
 }

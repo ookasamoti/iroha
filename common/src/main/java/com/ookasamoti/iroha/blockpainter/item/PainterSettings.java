@@ -213,13 +213,13 @@ public record PainterSettings(
 		public Options sanitized() {
 			List<Integer> clampedWeights = new ArrayList<>(WEIGHTED_SLOTS);
 			for (int slot = 0; slot < WEIGHTED_SLOTS; slot++) {
-				clampedWeights.add(slot < this.weights.size() ? Mth.clamp(this.weights.get(slot), 0, MAX_WEIGHT) : DEFAULT.weights.get(slot));
+				clampedWeights.add(slot < this.weights.size() ? Math.clamp(this.weights.get(slot), 0, MAX_WEIGHT) : DEFAULT.weights.get(slot));
 			}
 
-			int min = Mth.clamp(this.clusterMin, 1, MAX_CLUSTER_SIZE);
+			int min = Math.clamp(this.clusterMin, 1, MAX_CLUSTER_SIZE);
 			return new Options(
-				Mth.clamp(this.radius, MIN_RADIUS, MAX_RADIUS), this.pattern, clampedWeights, Double.isFinite(this.noise) ? Mth.clamp(this.noise, 0.0, MAX_NOISE) : DEFAULT.noise,
-				min, Mth.clamp(this.clusterMax, min, MAX_CLUSTER_SIZE), this.whitelist, this.blend
+				Math.clamp(this.radius, MIN_RADIUS, MAX_RADIUS), this.pattern, clampedWeights, Double.isFinite(this.noise) ? Math.clamp(this.noise, 0.0, MAX_NOISE) : DEFAULT.noise,
+				min, Math.clamp(this.clusterMax, min, MAX_CLUSTER_SIZE), this.whitelist, this.blend
 			);
 		}
 

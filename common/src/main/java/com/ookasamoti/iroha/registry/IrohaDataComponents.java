@@ -48,7 +48,7 @@ public final class IrohaDataComponents {
 		PALETTE_STATE = IrohaRegistration.register(
 			BuiltInRegistries.DATA_COMPONENT_TYPE,
 			Iroha.id("palette_state"),
-			DataComponentType.<BlockState>builder().persistent(BlockState.CODEC).networkSynchronized(ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY)).build()
+			DataComponentType.<BlockState>builder().persistent(BlockState.CODEC).networkSynchronized(Block.BLOCK_STATE_REGISTRY_STREAM_CODEC).build()
 		);
 	}
 }
