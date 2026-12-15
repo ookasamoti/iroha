@@ -9,6 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,6 +32,14 @@ public class PaletteBlock extends BaseEntityBlock implements GameMasterBlock {
 		}
 
 		super.onRemove(state, level, pos, newState, movedByPiston);
+	}
+
+	/**
+	 * Draws the block model, which a block entity block hides by default before Minecraft 1.21.4.
+	 */
+	@Override
+	public RenderShape getRenderShape(final BlockState state) {
+		return RenderShape.MODEL;
 	}
 
 	@Override
