@@ -1,13 +1,18 @@
 package com.ookasamoti.iroha.colorpalette.client;
 
-import net.minecraft.core.Direction;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
-import net.minecraft.world.phys.Vec3;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.ookasamoti.iroha.colorpalette.palette.PaletteGenerationService;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.Direction;
+import net.minecraft.util.FastColor.ARGB32;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * 複数テクスチャを持つブロックのパレットエントリについて、評価対象の面をGizmoの矩形枠で示す。
+ * 複数テクスチャを持つブロックのパレットエントリについて、評価対象の面を線の矩形枠で示す。
  * ストラクチャーブロックの範囲選択と同様の線描画を利用する。
  * ブロックディスプレイ自体が縮小表示(PaletteGenerationService.DISPLAY_SCALE)されているため、
  * ハイライト枠もその面に合わせて同じだけ縮小する。
@@ -20,7 +25,7 @@ public final class HighlightRenderer {
 	private HighlightRenderer() {
 	}
 
-	public static void drawFace(Vec3 pos, Direction direction) {
+	public static void drawFace(PoseStack poseStack, MultiBufferSource buffers, Vec3 pos, Direction direction) {
 		Vec3 a;
 		Vec3 b;
 		switch (direction) {
@@ -52,7 +57,18 @@ public final class HighlightRenderer {
 				return;
 			}
 		}
-		Gizmos.rect(a, b, direction, GizmoStyle.stroke(COLOR));
+		Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+		if (!camera.isInitialized()) {
+			return;
+		}
+
+		Vec3 cam = camera.getPosition();
+		LevelRenderer.renderLineBox(
+			poseStack, buffers.getBuffer(RenderType.lines()),
+			Math.min(a.x, b.x) - cam.x, Math.min(a.y, b.y) - cam.y, Math.min(a.z, b.z) - cam.z,
+			Math.max(a.x, b.x) - cam.x, Math.max(a.y, b.y) - cam.y, Math.max(a.z, b.z) - cam.z,
+			ARGB32.red(COLOR) / 255.0F, ARGB32.green(COLOR) / 255.0F, ARGB32.blue(COLOR) / 255.0F, ARGB32.alpha(COLOR) / 255.0F
+		);
 	}
 
 	private static Vec3 corner(Vec3 pos, double dx, double dy, double dz) {

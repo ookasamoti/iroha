@@ -7,13 +7,13 @@ import com.ookasamoti.iroha.colorpalette.palette.PaletteSettings;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaBlocks;
 import java.util.function.IntConsumer;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -138,20 +138,20 @@ public class PaletteBlockScreen extends Screen {
 		IrohaPayloads.sendToServer(new PaletteBlockUpdatePayload(
 			this.blockEntity.getBlockPos(), this.settings(), this.filter(), action
 		));
-		this.minecraft.gui.setScreen(null);
+		this.minecraft.setScreen(null);
 	}
 
 	private void onGenerate() {
 		// テクスチャ解析はクライアントで行い、結果を設定と一緒に生成リクエストとして送る。設定の保存もサーバーがそこで行う。
 		ClientPaletteGenerator.generate(this.blockEntity.getBlockPos(), this.filter(), this.settings());
-		this.minecraft.gui.setScreen(null);
+		this.minecraft.setScreen(null);
 	}
 
 	@Override
-	public boolean keyPressed(final KeyEvent event) {
-		if (super.keyPressed(event)) {
+	public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+		if (super.keyPressed(keyCode, scanCode, modifiers)) {
 			return true;
-		} else if (event.isConfirmation()) {
+		} else if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
 			this.onAction(PaletteBlockUpdatePayload.Action.SAVE);
 			return true;
 		} else {
@@ -164,19 +164,13 @@ public class PaletteBlockScreen extends Screen {
 		return false;
 	}
 
-	/**
-	 * ストラクチャーブロックと同じく、背景はぼかさず半透明の黒で暗くするだけにする。
-	 */
 	@Override
-	public boolean isInGameUi() {
-		return true;
-	}
-
-	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(this.font, this.title, this.width / 2, 10, -1);
-		graphics.centeredText(this.font, this.blockEntity.hasPalette() ? STATUS_GENERATED : STATUS_NONE, this.width / 2, 26, LABEL_COLOR);
+	public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float a) {
+		// ストラクチャーブロックと同じく、背景は半透明の黒で暗くするだけ（この版では画面が自分で描く）
+		this.renderBackground(graphics);
+		super.render(graphics, mouseX, mouseY, a);
+		graphics.drawCenteredString(this.font, this.title, this.width / 2, 10, -1);
+		graphics.drawCenteredString(this.font, this.blockEntity.hasPalette() ? STATUS_GENERATED : STATUS_NONE, this.width / 2, 26, LABEL_COLOR);
 	}
 
 	/**

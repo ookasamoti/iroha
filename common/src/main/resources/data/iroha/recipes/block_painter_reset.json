@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "iroha:block_painter"
+    }
+  ],
+  "result": {
+    "item": "iroha:block_painter"
+  }
+}

@@ -1,9 +1,9 @@
 package com.ookasamoti.iroha.colorpalette.network;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
+import com.ookasamoti.iroha.compat.CustomPacketPayload;
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.colorpalette.palette.HighlightMarker;
 
@@ -19,7 +19,7 @@ public record SyncHighlightsPayload(List<HighlightMarker> markers) implements Cu
 	public static final CustomPacketPayload.Type<SyncHighlightsPayload> TYPE =
 			new CustomPacketPayload.Type<>(Iroha.id("sync_highlights"));
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, SyncHighlightsPayload> STREAM_CODEC = StreamCodec.composite(
+	public static final StreamCodec<FriendlyByteBuf, SyncHighlightsPayload> STREAM_CODEC = StreamCodec.composite(
 			HighlightMarker.STREAM_CODEC.apply(ByteBufCodecs.collection(ArrayList::new)), SyncHighlightsPayload::markers,
 			SyncHighlightsPayload::new
 	);

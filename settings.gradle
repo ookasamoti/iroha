@@ -2,6 +2,10 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        maven {
+            name = 'NeoForged'
+            url = uri('https://maven.neoforged.net/releases')
+        }
         exclusiveContent {
             forRepository {
                 maven {
@@ -25,4 +29,4 @@ rootProject.name = 'Iroha'
 includeBuild('build-logic')
 include('common')
 include('fabric')
-include('neoforge')
+include('forge')

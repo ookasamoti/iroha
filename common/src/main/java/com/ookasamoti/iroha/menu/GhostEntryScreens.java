@@ -2,7 +2,7 @@ package com.ookasamoti.iroha.menu;
 
 import com.ookasamoti.iroha.blockbrush.client.BlockBrushClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.Nullable;
 
@@ -18,8 +18,8 @@ public final class GhostEntryScreens {
 	/**
 	 * Call from the screen's slotClicked; returns true when the click was taken as a selection.
 	 */
-	public static boolean selectWithHotkey(final Minecraft minecraft, final GhostEntryMenu menu, final @Nullable Slot slot, final ContainerInput containerInput) {
-		if (slot == null || containerInput != ContainerInput.PICKUP || !menu.isGhostSlot(slot.index)
+	public static boolean selectWithHotkey(final Minecraft minecraft, final GhostEntryMenu menu, final @Nullable Slot slot, final ClickType containerInput) {
+		if (slot == null || containerInput != ClickType.PICKUP || !menu.isGhostSlot(slot.index)
 			|| !menu.getCarried().isEmpty() || !HeldKeys.isHeld(BlockBrushClient.PALETTE_KEY)) {
 			return false;
 		}

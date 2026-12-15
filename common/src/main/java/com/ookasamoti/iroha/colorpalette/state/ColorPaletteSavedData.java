@@ -5,9 +5,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.colorpalette.network.PaletteColorEntry;
 import com.ookasamoti.iroha.colorpalette.palette.HighlightMarker;
@@ -38,9 +39,13 @@ public final class ColorPaletteSavedData extends SavedData {
 			UUIDUtil.CODEC.listOf().optionalFieldOf("pending_discards", List.of()).forGetter(data -> List.copyOf(data.pendingDiscards))
 	).apply(instance, ColorPaletteSavedData::new));
 
-	public static final SavedDataType<ColorPaletteSavedData> TYPE = new SavedDataType<>(
-			Iroha.id("color_palettes"), ColorPaletteSavedData::new, CODEC, DataFixTypes.LEVEL
-	);
+	private static final String ID = Iroha.MOD_ID + "_color_palettes";
+
+	private static ColorPaletteSavedData load(final CompoundTag tag) {
+		return CODEC.parse(NbtOps.INSTANCE, tag)
+				.resultOrPartial(error -> Iroha.LOGGER.error("Could not read color palettes: {}", error))
+				.orElseGet(ColorPaletteSavedData::new);
+	}
 
 	private final List<PaletteInstance> palettes;
 	/**
@@ -69,7 +74,15 @@ public final class ColorPaletteSavedData extends SavedData {
 	}
 
 	public static ColorPaletteSavedData get(ServerLevel level) {
-		return level.getDataStorage().computeIfAbsent(TYPE);
+		return level.getDataStorage().computeIfAbsent(ColorPaletteSavedData::load, ColorPaletteSavedData::new, ID);
+	}
+
+	@Override
+	public CompoundTag save(final CompoundTag tag) {
+		CODEC.encodeStart(NbtOps.INSTANCE, this)
+				.resultOrPartial(error -> Iroha.LOGGER.error("Could not save color palettes: {}", error))
+				.ifPresent(encoded -> tag.merge((CompoundTag) encoded));
+		return tag;
 	}
 
 	public List<PaletteInstance> palettes() {

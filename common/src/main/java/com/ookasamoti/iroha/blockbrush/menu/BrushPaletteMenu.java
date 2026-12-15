@@ -7,6 +7,8 @@ import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.Container;
+import net.minecraft.core.NonNullList;
+import com.ookasamoti.iroha.compat.ItemContainerContents;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -99,7 +101,7 @@ public class BrushPaletteMenu extends GhostEntryMenu {
 	@Override
 	protected void select(final int slot) {
 		if (this.brush != null) {
-			this.brush.set(IrohaDataComponents.BRUSH_PALETTE, BrushPalette.of(this.brush).withSelected(slot));
+			IrohaDataComponents.BRUSH_PALETTE.set(this.brush, BrushPalette.of(this.brush).withSelected(slot));
 		}
 	}
 
@@ -115,15 +117,32 @@ public class BrushPaletteMenu extends GhostEntryMenu {
 		private final ItemStack brush;
 
 		PaletteContainer(final ItemStack brush) {
-			super(BrushPalette.SIZE);
+			super(initial(BrushPalette.of(brush).contents(), BrushPalette.SIZE));
 			this.brush = brush;
-			BrushPalette.of(brush).contents().copyInto(this.getItems());
+		}
+
+		/**
+		 * The slots in order; SimpleContainer keeps its own list private here.
+		 */
+		private NonNullList<ItemStack> contents() {
+			NonNullList<ItemStack> items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
+			for (int slot = 0; slot < items.size(); slot++) {
+				items.set(slot, this.getItem(slot));
+			}
+
+			return items;
+		}
+
+		private static ItemStack[] initial(final ItemContainerContents contents, final int size) {
+			NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
+			contents.copyInto(items);
+			return items.toArray(new ItemStack[0]);
 		}
 
 		@Override
 		public void setChanged() {
 			super.setChanged();
-			this.brush.set(IrohaDataComponents.BRUSH_PALETTE, BrushPalette.of(this.brush).withItems(this.getItems()));
+			IrohaDataComponents.BRUSH_PALETTE.set(this.brush, BrushPalette.of(this.brush).withItems(this.contents()));
 		}
 	}
 }
