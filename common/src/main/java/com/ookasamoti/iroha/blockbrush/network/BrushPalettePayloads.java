@@ -2,10 +2,10 @@ package com.ookasamoti.iroha.blockbrush.network;
 
 import com.ookasamoti.iroha.Iroha;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
+import com.ookasamoti.iroha.compat.CustomPacketPayload;
 
 /**
  * Client requests that edit the Block Brush's palette.
@@ -20,7 +20,7 @@ public final class BrushPalettePayloads {
 	public record Open() implements CustomPacketPayload {
 		public static final Open INSTANCE = new Open();
 		public static final CustomPacketPayload.Type<Open> TYPE = new CustomPacketPayload.Type<>(Iroha.id("brush_palette_open"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+		public static final StreamCodec<FriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
 		@Override
 		public CustomPacketPayload.Type<Open> type() {
@@ -33,7 +33,7 @@ public final class BrushPalettePayloads {
 	 */
 	public record Cycle(int direction) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Cycle> TYPE = new CustomPacketPayload.Type<>(Iroha.id("brush_palette_cycle"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Cycle> STREAM_CODEC = StreamCodec.composite(
+		public static final StreamCodec<FriendlyByteBuf, Cycle> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Cycle::direction,
 			Cycle::new
 		);
@@ -49,8 +49,8 @@ public final class BrushPalettePayloads {
 	 */
 	public record Pick(BlockPos pos) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Pick> TYPE = new CustomPacketPayload.Type<>(Iroha.id("brush_palette_pick"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Pick> STREAM_CODEC = StreamCodec.composite(
-			BlockPos.STREAM_CODEC, Pick::pos,
+		public static final StreamCodec<FriendlyByteBuf, Pick> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.BLOCK_POS, Pick::pos,
 			Pick::new
 		);
 
@@ -66,7 +66,7 @@ public final class BrushPalettePayloads {
 	 */
 	public record PickDisplay(int entityId) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<PickDisplay> TYPE = new CustomPacketPayload.Type<>(Iroha.id("brush_palette_pick_display"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, PickDisplay> STREAM_CODEC = StreamCodec.composite(
+		public static final StreamCodec<FriendlyByteBuf, PickDisplay> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, PickDisplay::entityId,
 			PickDisplay::new
 		);

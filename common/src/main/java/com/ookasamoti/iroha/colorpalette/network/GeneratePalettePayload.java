@@ -6,10 +6,10 @@ import com.ookasamoti.iroha.colorpalette.palette.PaletteSettings;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
+import com.ookasamoti.iroha.compat.CustomPacketPayload;
 
 /**
  * クライアント -> サーバー：Palette Blockの画面からのカラーパレット生成リクエスト。
@@ -23,8 +23,8 @@ public record GeneratePalettePayload(
 	public static final CustomPacketPayload.Type<GeneratePalettePayload> TYPE =
 			new CustomPacketPayload.Type<>(Iroha.id("generate_palette"));
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, GeneratePalettePayload> STREAM_CODEC = StreamCodec.composite(
-			BlockPos.STREAM_CODEC, GeneratePalettePayload::origin,
+	public static final StreamCodec<FriendlyByteBuf, GeneratePalettePayload> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.BLOCK_POS, GeneratePalettePayload::origin,
 			PaletteSettings.STREAM_CODEC, GeneratePalettePayload::settings,
 			PaletteFilter.STREAM_CODEC, GeneratePalettePayload::filter,
 			PaletteColorEntry.STREAM_CODEC.apply(ByteBufCodecs.collection(ArrayList::new)), GeneratePalettePayload::entries,

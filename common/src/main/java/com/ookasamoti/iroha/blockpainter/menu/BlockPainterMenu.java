@@ -112,7 +112,7 @@ public class BlockPainterMenu extends GhostEntryMenu {
 		if (this.painter != null) {
 			// The gradient keeps its direction; only the wheel turns it
 			PainterSettings settings = PainterSettings.of(this.painter);
-			this.painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withSelectedSlot(slot, settings.gradientUp()));
+			IrohaDataComponents.PAINTER_SETTINGS.set(this.painter, settings.withSelectedSlot(slot, settings.gradientUp()));
 		}
 	}
 
@@ -153,7 +153,7 @@ public class BlockPainterMenu extends GhostEntryMenu {
 		@Override
 		public void setChanged() {
 			super.setChanged();
-			this.painter.set(IrohaDataComponents.PAINTER_SETTINGS, PainterSettings.of(this.painter).withItems(this.getItems()));
+			IrohaDataComponents.PAINTER_SETTINGS.set(this.painter, PainterSettings.of(this.painter).withItems(this.getItems()));
 		}
 	}
 }

@@ -3,8 +3,9 @@ package com.ookasamoti.iroha.colorpalette.palette;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Direction;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -19,9 +20,13 @@ public record HighlightMarker(Vec3 pos, Direction direction) {
 			Direction.CODEC.fieldOf("direction").forGetter(HighlightMarker::direction)
 	).apply(instance, HighlightMarker::new));
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, HighlightMarker> STREAM_CODEC = StreamCodec.composite(
-			Vec3.STREAM_CODEC, HighlightMarker::pos,
-			Direction.STREAM_CODEC, HighlightMarker::direction,
+	private static final StreamCodec<FriendlyByteBuf, Vec3> VEC3_CODEC = StreamCodec.composite(
+			ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new
+	);
+
+	public static final StreamCodec<FriendlyByteBuf, HighlightMarker> STREAM_CODEC = StreamCodec.composite(
+			VEC3_CODEC, HighlightMarker::pos,
+			ByteBufCodecs.DIRECTION, HighlightMarker::direction,
 			HighlightMarker::new
 	);
 }

@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
+import net.minecraft.util.Mth;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,7 +14,7 @@ import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
@@ -158,7 +159,7 @@ public final class PainterPatterns {
 	 * The band reached {@code fraction} of the way out (0 at the path, 1 at the radius).
 	 */
 	private static int bandAt(final List<Row> rows, final int total, final double fraction) {
-		double reached = Math.clamp(fraction, 0.0, 1.0) * total;
+		double reached = Mth.clamp(fraction, 0.0, 1.0) * total;
 		int sum = 0;
 		for (int index = 0; index < rows.size(); index++) {
 			sum += rows.get(index).weight();

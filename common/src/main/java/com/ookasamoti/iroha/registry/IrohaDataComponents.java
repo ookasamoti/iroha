@@ -1,13 +1,11 @@
 package com.ookasamoti.iroha.registry;
 
+import com.mojang.serialization.Codec;
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.codec.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.DataComponentType;
 import net.minecraft.util.Unit;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class IrohaDataComponents {
@@ -30,25 +28,9 @@ public final class IrohaDataComponents {
 	}
 
 	static void register() {
-		BRUSH_PALETTE = IrohaRegistration.register(
-			BuiltInRegistries.DATA_COMPONENT_TYPE,
-			Iroha.id("brush_palette"),
-			DataComponentType.<BrushPalette>builder().persistent(BrushPalette.CODEC).networkSynchronized(BrushPalette.STREAM_CODEC).build()
-		);
-		PAINTER_SETTINGS = IrohaRegistration.register(
-			BuiltInRegistries.DATA_COMPONENT_TYPE,
-			Iroha.id("painter_settings"),
-			DataComponentType.<PainterSettings>builder().persistent(PainterSettings.CODEC).networkSynchronized(PainterSettings.STREAM_CODEC).build()
-		);
-		GHOST_ENTRY = IrohaRegistration.register(
-			BuiltInRegistries.DATA_COMPONENT_TYPE,
-			Iroha.id("ghost_entry"),
-			DataComponentType.<Unit>builder().persistent(Unit.CODEC).networkSynchronized(Unit.STREAM_CODEC).build()
-		);
-		PALETTE_STATE = IrohaRegistration.register(
-			BuiltInRegistries.DATA_COMPONENT_TYPE,
-			Iroha.id("palette_state"),
-			DataComponentType.<BlockState>builder().persistent(BlockState.CODEC).networkSynchronized(ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY)).build()
-		);
+		BRUSH_PALETTE = new DataComponentType<>(Iroha.MOD_ID + ":brush_palette", BrushPalette.CODEC);
+		PAINTER_SETTINGS = new DataComponentType<>(Iroha.MOD_ID + ":painter_settings", PainterSettings.CODEC);
+		GHOST_ENTRY = new DataComponentType<>(Iroha.MOD_ID + ":ghost_entry", Codec.unit(Unit.INSTANCE));
+		PALETTE_STATE = new DataComponentType<>(Iroha.MOD_ID + ":palette_state", BlockState.CODEC);
 	}
 }

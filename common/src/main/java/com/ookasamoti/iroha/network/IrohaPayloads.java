@@ -12,17 +12,18 @@ import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
 import com.ookasamoti.iroha.blockpainter.item.BlockPainter;
 import com.ookasamoti.iroha.blockpainter.network.PainterPayloads;
 import com.ookasamoti.iroha.platform.Services;
+import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.StreamCodec;
+import com.ookasamoti.iroha.compat.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Every payload Iroha sends, with its handler. The loaders only register these: Fabric through Fabric API, NeoForge
- * through RegisterPayloadHandlersEvent. Both run the handlers on the main thread.
+ * Every payload Iroha sends, with its handler, each on a channel of its own named by its type. The loaders only
+ * register the channels, decode the payloads on arrival and run the handlers on the main thread.
  */
 public final class IrohaPayloads {
 	/**
@@ -80,7 +81,7 @@ public final class IrohaPayloads {
 	 * as vanilla has them (see BlockDisplayPickMixin).
 	 */
 	public static boolean serverHasIroha() {
-		return Services.PLATFORM.canSendToServer(BrushPaintPayload.TYPE);
+		return Services.PLATFORM.canSendToServer(BrushPaintPayload.TYPE.id());
 	}
 
 	/**
@@ -88,20 +89,51 @@ public final class IrohaPayloads {
 	 */
 	public static void sendToServer(final CustomPacketPayload payload) {
 		if (serverHasIroha()) {
-			Services.PLATFORM.sendToServer(payload);
+			Services.PLATFORM.sendToServer(payload.type().id(), encode(payload));
 		}
+	}
+
+	public static void sendToPlayer(final ServerPlayer player, final CustomPacketPayload payload) {
+		Services.PLATFORM.sendToPlayer(player, payload.type().id(), encode(payload));
+	}
+
+	/**
+	 * The payload written with its codec, ready to be sent on its channel.
+	 */
+	@SuppressWarnings("unchecked")
+	private static FriendlyByteBuf encode(final CustomPacketPayload payload) {
+		StreamCodec<? super FriendlyByteBuf, CustomPacketPayload> codec = null;
+		for (Serverbound<?> entry : SERVERBOUND) {
+			if (entry.type().equals(payload.type())) {
+				codec = (StreamCodec<? super FriendlyByteBuf, CustomPacketPayload>) entry.codec();
+			}
+		}
+
+		for (Clientbound<?> entry : CLIENTBOUND) {
+			if (entry.type().equals(payload.type())) {
+				codec = (StreamCodec<? super FriendlyByteBuf, CustomPacketPayload>) entry.codec();
+			}
+		}
+
+		if (codec == null) {
+			throw new IllegalArgumentException("Unregistered payload " + payload.type().id());
+		}
+
+		FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+		codec.encode(buffer, payload);
+		return buffer;
 	}
 
 	public record Serverbound<T extends CustomPacketPayload>(
 		CustomPacketPayload.Type<T> type,
-		StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
+		StreamCodec<? super FriendlyByteBuf, T> codec,
 		BiConsumer<ServerPlayer, T> handler
 	) {
 	}
 
 	public record Clientbound<T extends CustomPacketPayload>(
 		CustomPacketPayload.Type<T> type,
-		StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
+		StreamCodec<? super FriendlyByteBuf, T> codec,
 		Consumer<T> handler
 	) {
 	}

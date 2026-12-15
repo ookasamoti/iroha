@@ -27,12 +27,12 @@ public final class IrohaItems {
 		BLOCK_PAINTER = register("block_painter", BlockPainterItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 		PALETTE_BLOCK = register(
 			"palette_block", properties -> new GameMasterBlockItem(IrohaBlocks.PALETTE_BLOCK, properties),
-			new Item.Properties().rarity(Rarity.EPIC).useBlockDescriptionPrefix()
+			new Item.Properties().rarity(Rarity.EPIC)
 		);
 	}
 
 	private static Item register(final String name, final Function<Item.Properties, Item> factory, final Item.Properties properties) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Iroha.id(name));
-		return IrohaRegistration.register(BuiltInRegistries.ITEM, key, factory.apply(properties.setId(key)));
+		return IrohaRegistration.register(BuiltInRegistries.ITEM, key, factory.apply(properties));
 	}
 }

@@ -1,18 +1,20 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
+import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
+import com.ookasamoti.iroha.compat.ItemContainerContents;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
@@ -45,7 +47,7 @@ public record PainterSettings(
 		Codec.intRange(0, PainterPattern.RANDOM.rows() - 1).optionalFieldOf("random_selected", 0).forGetter(PainterSettings::randomSelected),
 		Codec.BOOL.optionalFieldOf("gradient_up", false).forGetter(PainterSettings::gradientUp)
 	).apply(instance, PainterSettings::new));
-	public static final StreamCodec<RegistryFriendlyByteBuf, PainterSettings> STREAM_CODEC = StreamCodec.composite(
+	public static final StreamCodec<FriendlyByteBuf, PainterSettings> STREAM_CODEC = StreamCodec.composite(
 		Options.STREAM_CODEC, PainterSettings::options,
 		ItemContainerContents.STREAM_CODEC, PainterSettings::blocks,
 		ByteBufCodecs.VAR_INT, PainterSettings::gradientSelected,
@@ -55,7 +57,7 @@ public record PainterSettings(
 	);
 
 	public static PainterSettings of(final ItemStack painter) {
-		return painter.getOrDefault(IrohaDataComponents.PAINTER_SETTINGS, DEFAULT);
+		return IrohaDataComponents.PAINTER_SETTINGS.getOrDefault(painter, DEFAULT);
 	}
 
 	/**
@@ -174,24 +176,36 @@ public record PainterSettings(
 		public static final Codec<Options> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.intRange(MIN_RADIUS, MAX_RADIUS).optionalFieldOf("radius", DEFAULT.radius).forGetter(Options::radius),
 			PainterPattern.CODEC.optionalFieldOf("pattern", DEFAULT.pattern).forGetter(Options::pattern),
-			Codec.intRange(0, MAX_WEIGHT).listOf(WEIGHTED_SLOTS, WEIGHTED_SLOTS).optionalFieldOf("weights", DEFAULT.weights).forGetter(Options::weights),
+			Codec.intRange(0, MAX_WEIGHT).listOf().flatXmap(Options::checkWeights, Options::checkWeights).optionalFieldOf("weights", DEFAULT.weights).forGetter(Options::weights),
 			Codec.doubleRange(0.0, MAX_NOISE).optionalFieldOf("noise", DEFAULT.noise).forGetter(Options::noise),
 			Codec.intRange(1, MAX_CLUSTER_SIZE).optionalFieldOf("cluster_min", DEFAULT.clusterMin).forGetter(Options::clusterMin),
 			Codec.intRange(1, MAX_CLUSTER_SIZE).optionalFieldOf("cluster_max", DEFAULT.clusterMax).forGetter(Options::clusterMax),
 			Codec.BOOL.optionalFieldOf("whitelist", DEFAULT.whitelist).forGetter(Options::whitelist),
 			Codec.BOOL.optionalFieldOf("blend", DEFAULT.blend).forGetter(Options::blend)
 		).apply(instance, Options::new));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
-			ByteBufCodecs.VAR_INT, Options::radius,
-			PainterPattern.STREAM_CODEC, Options::pattern,
-			ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(WEIGHTED_SLOTS)), Options::weights,
-			ByteBufCodecs.DOUBLE, Options::noise,
-			ByteBufCodecs.VAR_INT, Options::clusterMin,
-			ByteBufCodecs.VAR_INT, Options::clusterMax,
-			ByteBufCodecs.BOOL, Options::whitelist,
-			ByteBufCodecs.BOOL, Options::blend,
-			Options::new
+		private static final StreamCodec<ByteBuf, List<Integer>> WEIGHTS_CODEC = ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(WEIGHTED_SLOTS));
+		// Written out, as StreamCodec.composite takes at most six fields here
+		public static final StreamCodec<FriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.of(
+			(buffer, options) -> {
+				ByteBufCodecs.VAR_INT.encode(buffer, options.radius());
+				PainterPattern.STREAM_CODEC.encode(buffer, options.pattern());
+				WEIGHTS_CODEC.encode(buffer, options.weights());
+				ByteBufCodecs.DOUBLE.encode(buffer, options.noise());
+				ByteBufCodecs.VAR_INT.encode(buffer, options.clusterMin());
+				ByteBufCodecs.VAR_INT.encode(buffer, options.clusterMax());
+				ByteBufCodecs.BOOL.encode(buffer, options.whitelist());
+				ByteBufCodecs.BOOL.encode(buffer, options.blend());
+			},
+			buffer -> new Options(
+				ByteBufCodecs.VAR_INT.decode(buffer), PainterPattern.STREAM_CODEC.decode(buffer), WEIGHTS_CODEC.decode(buffer),
+				ByteBufCodecs.DOUBLE.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer), ByteBufCodecs.VAR_INT.decode(buffer),
+				ByteBufCodecs.BOOL.decode(buffer), ByteBufCodecs.BOOL.decode(buffer)
+			)
 		);
+
+		private static DataResult<List<Integer>> checkWeights(final List<Integer> weights) {
+			return weights.size() == WEIGHTED_SLOTS ? DataResult.success(weights) : DataResult.error(() -> "Expected " + WEIGHTED_SLOTS + " weights, got " + weights.size());
+		}
 
 		public Options {
 			weights = List.copyOf(weights);

@@ -5,13 +5,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
+import com.ookasamoti.iroha.compat.ItemContainerContents;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
@@ -26,21 +26,21 @@ public record BrushPalette(ItemContainerContents contents, int selected) {
 		ItemContainerContents.CODEC.optionalFieldOf("contents", ItemContainerContents.EMPTY).forGetter(BrushPalette::contents),
 		Codec.intRange(0, SIZE - 1).optionalFieldOf("selected", 0).forGetter(BrushPalette::selected)
 	).apply(instance, BrushPalette::new));
-	public static final StreamCodec<RegistryFriendlyByteBuf, BrushPalette> STREAM_CODEC = StreamCodec.composite(
+	public static final StreamCodec<FriendlyByteBuf, BrushPalette> STREAM_CODEC = StreamCodec.composite(
 		ItemContainerContents.STREAM_CODEC, BrushPalette::contents,
 		ByteBufCodecs.VAR_INT, BrushPalette::selected,
 		BrushPalette::new
 	);
 
 	public static BrushPalette of(final ItemStack brush) {
-		return brush.getOrDefault(IrohaDataComponents.BRUSH_PALETTE, EMPTY);
+		return IrohaDataComponents.BRUSH_PALETTE.getOrDefault(brush, EMPTY);
 	}
 
 	/**
 	 * Whether {@code stack} can be put in the palette.
 	 */
 	public static boolean accepts(final ItemStack stack) {
-		return stack.has(IrohaDataComponents.PALETTE_STATE) || stack.getItem() instanceof BlockItem && !(stack.getItem() instanceof PaletteToolItem);
+		return IrohaDataComponents.PALETTE_STATE.has(stack) || stack.getItem() instanceof BlockItem && !(stack.getItem() instanceof PaletteToolItem);
 	}
 
 	/**
@@ -100,7 +100,7 @@ public record BrushPalette(ItemContainerContents contents, int selected) {
 	public int indexOf(final ItemStack entry) {
 		NonNullList<ItemStack> items = this.items();
 		for (int slot = 0; slot < SIZE; slot++) {
-			if (ItemStack.isSameItemSameComponents(items.get(slot), entry)) {
+			if (ItemStack.isSameItemSameTags(items.get(slot), entry)) {
 				return slot;
 			}
 		}

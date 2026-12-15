@@ -1,8 +1,8 @@
 package com.ookasamoti.iroha.colorpalette.palette;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
 import net.minecraft.util.Mth;
 
 /**
@@ -21,7 +21,7 @@ public record PaletteSettings(int saturationScale, int lightnessScale, boolean a
 	public static final int MAX_SATURATION_SCALE = 64;
 	public static final int MAX_LIGHTNESS_SCALE = 256;
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, PaletteSettings> STREAM_CODEC = StreamCodec.composite(
+	public static final StreamCodec<FriendlyByteBuf, PaletteSettings> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.VAR_INT, PaletteSettings::saturationScale,
 		ByteBufCodecs.VAR_INT, PaletteSettings::lightnessScale,
 		ByteBufCodecs.BOOL, PaletteSettings::align,

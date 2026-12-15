@@ -99,7 +99,7 @@ public class BrushPaletteMenu extends GhostEntryMenu {
 	@Override
 	protected void select(final int slot) {
 		if (this.brush != null) {
-			this.brush.set(IrohaDataComponents.BRUSH_PALETTE, BrushPalette.of(this.brush).withSelected(slot));
+			IrohaDataComponents.BRUSH_PALETTE.set(this.brush, BrushPalette.of(this.brush).withSelected(slot));
 		}
 	}
 
@@ -123,7 +123,7 @@ public class BrushPaletteMenu extends GhostEntryMenu {
 		@Override
 		public void setChanged() {
 			super.setChanged();
-			this.brush.set(IrohaDataComponents.BRUSH_PALETTE, BrushPalette.of(this.brush).withItems(this.getItems()));
+			IrohaDataComponents.BRUSH_PALETTE.set(this.brush, BrushPalette.of(this.brush).withItems(this.getItems()));
 		}
 	}
 }
