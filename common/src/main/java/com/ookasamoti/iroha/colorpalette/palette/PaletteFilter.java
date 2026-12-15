@@ -1,8 +1,8 @@
 package com.ookasamoti.iroha.colorpalette.palette;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
 
 /**
  * パレット生成時に、どのブロックを含めるかの設定。生成時にだけ使い、Done(並べ直し)には影響しない。
@@ -13,7 +13,7 @@ import net.minecraft.network.codec.StreamCodec;
 public record PaletteFilter(boolean includeBlockEntities, boolean includeCreativeBlocks, boolean uniformTextureOnly) {
 	public static final PaletteFilter DEFAULT = new PaletteFilter(false, false, false);
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, PaletteFilter> STREAM_CODEC = StreamCodec.composite(
+	public static final StreamCodec<FriendlyByteBuf, PaletteFilter> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.BOOL, PaletteFilter::includeBlockEntities,
 		ByteBufCodecs.BOOL, PaletteFilter::includeCreativeBlocks,
 		ByteBufCodecs.BOOL, PaletteFilter::uniformTextureOnly,

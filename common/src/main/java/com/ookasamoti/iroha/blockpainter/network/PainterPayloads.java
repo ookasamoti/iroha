@@ -5,10 +5,10 @@ import com.ookasamoti.iroha.blockpainter.item.BlockPainter;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
+import com.ookasamoti.iroha.compat.CustomPacketPayload;
 
 /**
  * Client requests for the Block Painter.
@@ -22,8 +22,8 @@ public final class PainterPayloads {
 	 */
 	public record Paint(List<BlockPos> path) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Paint> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_paint"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Paint> STREAM_CODEC = StreamCodec.composite(
-			BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(BlockPainter.MAX_PATH)), Paint::path,
+		public static final StreamCodec<FriendlyByteBuf, Paint> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.BLOCK_POS.apply(ByteBufCodecs.list(BlockPainter.MAX_PATH)), Paint::path,
 			Paint::new
 		);
 
@@ -38,8 +38,8 @@ public final class PainterPayloads {
 	 */
 	public record Pick(BlockPos pos) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Pick> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_pick"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Pick> STREAM_CODEC = StreamCodec.composite(
-			BlockPos.STREAM_CODEC, Pick::pos,
+		public static final StreamCodec<FriendlyByteBuf, Pick> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.BLOCK_POS, Pick::pos,
 			Pick::new
 		);
 
@@ -54,7 +54,7 @@ public final class PainterPayloads {
 	 */
 	public record PickDisplay(int entityId) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<PickDisplay> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_pick_display"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, PickDisplay> STREAM_CODEC = StreamCodec.composite(
+		public static final StreamCodec<FriendlyByteBuf, PickDisplay> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, PickDisplay::entityId,
 			PickDisplay::new
 		);
@@ -71,7 +71,7 @@ public final class PainterPayloads {
 	public record Undo() implements CustomPacketPayload {
 		public static final Undo INSTANCE = new Undo();
 		public static final CustomPacketPayload.Type<Undo> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_undo"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Undo> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+		public static final StreamCodec<FriendlyByteBuf, Undo> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
 		@Override
 		public CustomPacketPayload.Type<Undo> type() {
@@ -85,7 +85,7 @@ public final class PainterPayloads {
 	public record Open() implements CustomPacketPayload {
 		public static final Open INSTANCE = new Open();
 		public static final CustomPacketPayload.Type<Open> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_open"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+		public static final StreamCodec<FriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
 		@Override
 		public CustomPacketPayload.Type<Open> type() {
@@ -98,7 +98,7 @@ public final class PainterPayloads {
 	 */
 	public record Radius(int delta) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Radius> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_radius"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Radius> STREAM_CODEC = StreamCodec.composite(
+		public static final StreamCodec<FriendlyByteBuf, Radius> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Radius::delta,
 			Radius::new
 		);
@@ -114,7 +114,7 @@ public final class PainterPayloads {
 	 */
 	public record Cycle(int direction) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Cycle> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_cycle"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Cycle> STREAM_CODEC = StreamCodec.composite(
+		public static final StreamCodec<FriendlyByteBuf, Cycle> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Cycle::direction,
 			Cycle::new
 		);
@@ -130,7 +130,7 @@ public final class PainterPayloads {
 	 */
 	public record Options(PainterSettings.Options options) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Options> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_options"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
+		public static final StreamCodec<FriendlyByteBuf, Options> STREAM_CODEC = StreamCodec.composite(
 			PainterSettings.Options.STREAM_CODEC, Options::options,
 			Options::new
 		);

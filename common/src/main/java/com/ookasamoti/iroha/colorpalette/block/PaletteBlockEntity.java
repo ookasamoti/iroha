@@ -15,8 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * Palette Blockの設定と、このブロックを原点とするパレットが生成済みかどうかを保持する。
@@ -70,22 +68,27 @@ public class PaletteBlockEntity extends BlockEntity {
 	}
 
 	/**
-	 * ブロックが壊された(別のブロックに置き換えられた)ら、このブロックを原点とするパレットも削除する。サーバー側でのみ呼ばれる。
+	 * ブロックが壊された(別のブロックに置き換えられた)ら、このブロックを原点とするパレットも削除する。
+	 * PaletteBlock#onRemoveからサーバー側でのみ呼ばれる。
 	 */
-	@Override
-	public void preRemoveSideEffects(final BlockPos pos, final BlockState state) {
-		super.preRemoveSideEffects(pos, state);
-		if (this.level instanceof ServerLevel level) {
-			PaletteInstance palette = ColorPaletteSavedData.get(level).findByOrigin(pos);
-			if (palette != null) {
-				PaletteGenerationService.despawn(level, palette);
-				ColorPaletteNetworking.broadcastHighlights(level);
-			}
+	static void removed(final ServerLevel level, final BlockPos pos) {
+		PaletteInstance palette = ColorPaletteSavedData.get(level).findByOrigin(pos);
+		if (palette != null) {
+			PaletteGenerationService.despawn(level, palette);
+			ColorPaletteNetworking.broadcastHighlights(level);
 		}
 	}
 
+	private static int intOr(final CompoundTag tag, final String key, final int fallback) {
+		return tag.contains(key) ? tag.getInt(key) : fallback;
+	}
+
+	private static boolean booleanOr(final CompoundTag tag, final String key, final boolean fallback) {
+		return tag.contains(key) ? tag.getBoolean(key) : fallback;
+	}
+
 	@Override
-	protected void saveAdditional(final ValueOutput output) {
+	protected void saveAdditional(final CompoundTag output) {
 		super.saveAdditional(output);
 		output.putInt("saturation_scale", this.settings.saturationScale());
 		output.putInt("lightness_scale", this.settings.lightnessScale());
@@ -97,19 +100,19 @@ public class PaletteBlockEntity extends BlockEntity {
 	}
 
 	@Override
-	protected void loadAdditional(final ValueInput input) {
-		super.loadAdditional(input);
+	public void load(final CompoundTag input) {
+		super.load(input);
 		this.settings = new PaletteSettings(
-			input.getIntOr("saturation_scale", PaletteSettings.DEFAULT_SATURATION_SCALE),
-			input.getIntOr("lightness_scale", PaletteSettings.DEFAULT_LIGHTNESS_SCALE),
-			input.getBooleanOr("align", true)
+			intOr(input, "saturation_scale", PaletteSettings.DEFAULT_SATURATION_SCALE),
+			intOr(input, "lightness_scale", PaletteSettings.DEFAULT_LIGHTNESS_SCALE),
+			booleanOr(input, "align", true)
 		).clampToSliders();
 		this.filter = new PaletteFilter(
-			input.getBooleanOr("include_block_entities", PaletteFilter.DEFAULT.includeBlockEntities()),
-			input.getBooleanOr("include_creative_blocks", PaletteFilter.DEFAULT.includeCreativeBlocks()),
-			input.getBooleanOr("uniform_texture_only", PaletteFilter.DEFAULT.uniformTextureOnly())
+			booleanOr(input, "include_block_entities", PaletteFilter.DEFAULT.includeBlockEntities()),
+			booleanOr(input, "include_creative_blocks", PaletteFilter.DEFAULT.includeCreativeBlocks()),
+			booleanOr(input, "uniform_texture_only", PaletteFilter.DEFAULT.uniformTextureOnly())
 		);
-		this.hasPalette = input.getBooleanOr("has_palette", false);
+		this.hasPalette = booleanOr(input, "has_palette", false);
 	}
 
 	@Override
@@ -118,7 +121,7 @@ public class PaletteBlockEntity extends BlockEntity {
 	}
 
 	@Override
-	public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
-		return this.saveCustomOnly(registries);
+	public CompoundTag getUpdateTag() {
+		return this.saveWithoutMetadata();
 	}
 }

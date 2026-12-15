@@ -15,9 +15,11 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class MouseHandlerMixin {
 	@WrapWithCondition(
 		method = "onScroll",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;setSelectedSlot(I)V")
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;swapPaint(D)V")
 	)
-	private boolean iroha$cyclePalette(final Inventory inventory, final int newSlot) {
-		return BlockBrushClient.onHotbarScroll(inventory.getSelectedSlot(), newSlot);
+	private boolean iroha$cyclePalette(final Inventory inventory, final double amount) {
+		// swapPaint moves the selection one slot against the wheel, wrapping around the hotbar
+		int newSlot = Math.floorMod(inventory.selected - (int) Math.signum(amount), 9);
+		return BlockBrushClient.onHotbarScroll(inventory.selected, newSlot);
 	}
 }

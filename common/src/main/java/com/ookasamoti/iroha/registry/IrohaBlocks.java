@@ -24,7 +24,6 @@ public final class IrohaBlocks {
 		PALETTE_BLOCK = IrohaRegistration.register(
 			BuiltInRegistries.BLOCK, PALETTE_BLOCK_KEY,
 			new PaletteBlock(BlockBehaviour.Properties.of()
-				.setId(PALETTE_BLOCK_KEY)
 				.mapColor(MapColor.COLOR_LIGHT_GRAY)
 				.requiresCorrectToolForDrops()
 				.strength(-1.0F, 3600000.0F)

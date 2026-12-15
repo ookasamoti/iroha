@@ -4,7 +4,8 @@ import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -62,11 +63,11 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 	}
 
 	public static boolean isGhost(final ItemStack stack) {
-		return stack.has(IrohaDataComponents.GHOST_ENTRY);
+		return IrohaDataComponents.GHOST_ENTRY.has(stack);
 	}
 
 	@Override
-	public void clicked(final int slotIndex, final int buttonNum, final ContainerInput containerInput, final Player player) {
+	public void clicked(final int slotIndex, final int buttonNum, final ClickType containerInput, final Player player) {
 		if (this.isGhostSlot(slotIndex)) {
 			this.clickGhost(this.slots.get(slotIndex), buttonNum, containerInput, player);
 			return;
@@ -74,7 +75,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 
 		if (isGhost(this.getCarried())) {
 			// Outside the window deletes the entry; nowhere else takes it
-			if (slotIndex == SLOT_CLICKED_OUTSIDE && containerInput == ContainerInput.PICKUP) {
+			if (slotIndex == SLOT_CLICKED_OUTSIDE && containerInput == ClickType.PICKUP) {
 				this.setCarried(ItemStack.EMPTY);
 				this.pickedFrom = -1;
 			}
@@ -82,11 +83,11 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 			return;
 		}
 
-		if (this.isOwnToolSlot(slotIndex, player) || containerInput == ContainerInput.SWAP && buttonNum == player.getInventory().getSelectedSlot()) {
+		if (this.isOwnToolSlot(slotIndex, player) || containerInput == ClickType.SWAP && buttonNum == player.getInventory().selected) {
 			return;
 		}
 
-		if (containerInput == ContainerInput.QUICK_MOVE && slotIndex >= 0) {
+		if (containerInput == ClickType.QUICK_MOVE && slotIndex >= 0) {
 			this.quickAdd(this.slots.get(slotIndex).getItem());
 			return;
 		}
@@ -94,7 +95,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 		super.clicked(slotIndex, buttonNum, containerInput, player);
 	}
 
-	private void clickGhost(final Slot slot, final int buttonNum, final ContainerInput containerInput, final Player player) {
+	private void clickGhost(final Slot slot, final int buttonNum, final ClickType containerInput, final Player player) {
 		if (!slot.isActive()) {
 			return;
 		}
@@ -111,7 +112,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 				if (isGhost(carried)) {
 					// Put the entry down, picking up what was there
 					ItemStack entry = carried.copy();
-					entry.remove(IrohaDataComponents.GHOST_ENTRY);
+					IrohaDataComponents.GHOST_ENTRY.remove(entry);
 					ItemStack previous = slot.getItem();
 					slot.set(entry);
 					this.setCarried(previous.isEmpty() ? ItemStack.EMPTY : asGhost(previous));
@@ -140,7 +141,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 
 	private static ItemStack asGhost(final ItemStack entry) {
 		ItemStack ghost = entry.copyWithCount(1);
-		ghost.set(IrohaDataComponents.GHOST_ENTRY, Unit.INSTANCE);
+		IrohaDataComponents.GHOST_ENTRY.set(ghost, Unit.INSTANCE);
 		return ghost;
 	}
 
@@ -166,7 +167,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 		}
 
 		Slot slot = this.slots.get(slotIndex);
-		return slot.container == player.getInventory() && slot.getContainerSlot() == player.getInventory().getSelectedSlot();
+		return slot.container == player.getInventory() && slot.getContainerSlot() == player.getInventory().selected;
 	}
 
 	@Override
@@ -176,7 +177,7 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 			// Back where it came from, or the first free ghost slot; never into the inventory
 			this.setCarried(ItemStack.EMPTY);
 			ItemStack entry = carried.copy();
-			entry.remove(IrohaDataComponents.GHOST_ENTRY);
+			IrohaDataComponents.GHOST_ENTRY.remove(entry);
 			if (this.pickedFrom >= 0 && !this.slots.get(this.pickedFrom).hasItem()) {
 				this.slots.get(this.pickedFrom).set(entry);
 			} else {
@@ -224,6 +225,21 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 		@Override
 		public boolean mayPickup(final Player player) {
 			return false;
+		}
+	}
+
+	/**
+	 * The player's inventory, three rows from (x, y), and the hotbar below them.
+	 */
+	protected void addStandardInventorySlots(final Inventory inventory, final int x, final int y) {
+		for (int row = 0; row < 3; row++) {
+			for (int column = 0; column < 9; column++) {
+				this.addSlot(new Slot(inventory, column + row * 9 + 9, x + column * 18, y + row * 18));
+			}
+		}
+
+		for (int column = 0; column < 9; column++) {
+			this.addSlot(new Slot(inventory, column, x + column * 18, y + 58));
 		}
 	}
 }

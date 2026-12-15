@@ -25,4 +25,4 @@ rootProject.name = 'Iroha'
 includeBuild('build-logic')
 include('common')
 include('fabric')
-include('neoforge')
+// NeoForge for 1.20.2 predates what ModDevGradle supports: Fabric only

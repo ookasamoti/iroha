@@ -2,6 +2,8 @@ package com.ookasamoti.iroha.colorpalette.block;
 
 import com.ookasamoti.iroha.colorpalette.client.PaletteBlockClient;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -23,12 +25,21 @@ public class PaletteBlock extends BaseEntityBlock implements GameMasterBlock {
 	}
 
 	@Override
+	public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState, final boolean movedByPiston) {
+		if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
+			PaletteBlockEntity.removed(serverLevel, pos);
+		}
+
+		super.onRemove(state, level, pos, newState, movedByPiston);
+	}
+
+	@Override
 	public BlockEntity newBlockEntity(final BlockPos pos, final BlockState state) {
 		return new PaletteBlockEntity(pos, state);
 	}
 
 	@Override
-	protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hitResult) {
+	public InteractionResult use(final BlockState state, final Level level, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult hitResult) {
 		if (!(level.getBlockEntity(pos) instanceof PaletteBlockEntity blockEntity) || !player.canUseGameMasterBlocks()) {
 			return InteractionResult.PASS;
 		}

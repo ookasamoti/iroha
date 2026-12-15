@@ -2,10 +2,10 @@ package com.ookasamoti.iroha.blockbrush.network;
 
 import com.ookasamoti.iroha.Iroha;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.ookasamoti.iroha.compat.ByteBufCodecs;
+import com.ookasamoti.iroha.compat.StreamCodec;
+import com.ookasamoti.iroha.compat.CustomPacketPayload;
 
 /**
  * Sent by the client when the Block Brush should paint a block.
@@ -14,8 +14,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record BrushPaintPayload(BlockPos pos, boolean restore) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<BrushPaintPayload> TYPE = new CustomPacketPayload.Type<>(Iroha.id("brush_paint"));
-	public static final StreamCodec<RegistryFriendlyByteBuf, BrushPaintPayload> STREAM_CODEC = StreamCodec.composite(
-		BlockPos.STREAM_CODEC, BrushPaintPayload::pos,
+	public static final StreamCodec<FriendlyByteBuf, BrushPaintPayload> STREAM_CODEC = StreamCodec.composite(
+		ByteBufCodecs.BLOCK_POS, BrushPaintPayload::pos,
 		ByteBufCodecs.BOOL, BrushPaintPayload::restore,
 		BrushPaintPayload::new
 	);

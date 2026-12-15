@@ -6,6 +6,8 @@ import com.ookasamoti.iroha.menu.GhostEntryMenu;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import com.ookasamoti.iroha.registry.IrohaMenus;
 import net.minecraft.world.Container;
+import net.minecraft.core.NonNullList;
+import com.ookasamoti.iroha.compat.ItemContainerContents;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -112,7 +114,7 @@ public class BlockPainterMenu extends GhostEntryMenu {
 		if (this.painter != null) {
 			// The gradient keeps its direction; only the wheel turns it
 			PainterSettings settings = PainterSettings.of(this.painter);
-			this.painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withSelectedSlot(slot, settings.gradientUp()));
+			IrohaDataComponents.PAINTER_SETTINGS.set(this.painter, settings.withSelectedSlot(slot, settings.gradientUp()));
 		}
 	}
 
@@ -145,15 +147,32 @@ public class BlockPainterMenu extends GhostEntryMenu {
 		private final ItemStack painter;
 
 		BlocksContainer(final ItemStack painter) {
-			super(PainterSettings.SLOTS);
+			super(initial(PainterSettings.of(painter).blocks(), PainterSettings.SLOTS));
 			this.painter = painter;
-			PainterSettings.of(painter).blocks().copyInto(this.getItems());
+		}
+
+		/**
+		 * The slots in order; SimpleContainer keeps its own list private here.
+		 */
+		private NonNullList<ItemStack> contents() {
+			NonNullList<ItemStack> items = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
+			for (int slot = 0; slot < items.size(); slot++) {
+				items.set(slot, this.getItem(slot));
+			}
+
+			return items;
+		}
+
+		private static ItemStack[] initial(final ItemContainerContents contents, final int size) {
+			NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
+			contents.copyInto(items);
+			return items.toArray(new ItemStack[0]);
 		}
 
 		@Override
 		public void setChanged() {
 			super.setChanged();
-			this.painter.set(IrohaDataComponents.PAINTER_SETTINGS, PainterSettings.of(this.painter).withItems(this.getItems()));
+			IrohaDataComponents.PAINTER_SETTINGS.set(this.painter, PainterSettings.of(this.painter).withItems(this.contents()));
 		}
 	}
 }

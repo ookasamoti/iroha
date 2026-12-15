@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
+import com.ookasamoti.iroha.compat.Reach;
 import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import com.ookasamoti.iroha.blockpainter.menu.BlockPainterMenu;
 import com.ookasamoti.iroha.mixin.BlockDisplayAccessor;
@@ -60,10 +61,10 @@ public final class BlockPainter {
 	 */
 	public static void paint(final ServerPlayer player, final List<BlockPos> path) {
 		ItemStack painter = heldPainter(player);
-		ServerLevel level = player.level();
+		ServerLevel level = player.serverLevel();
 		List<BlockPos> reachable = path.stream()
 			.limit(MAX_PATH)
-			.filter(pos -> level.isLoaded(pos) && player.isWithinBlockInteractionRange(pos, PATH_REACH_SLACK) && level.mayInteract(player, pos))
+			.filter(pos -> level.isLoaded(pos) && Reach.canInteractWithBlock(player, pos, PATH_REACH_SLACK) && level.mayInteract(player, pos))
 			.toList();
 		if (painter == null || reachable.isEmpty()) {
 			return;
@@ -75,8 +76,8 @@ public final class BlockPainter {
 		}
 
 		LAST_PAINT.put(player.getUUID(), new Undo(level.dimension(), changes));
-		SoundType soundType = level.getBlockState(changes.getFirst().pos()).getSoundType();
-		level.playSound(null, reachable.getLast(), soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+		SoundType soundType = level.getBlockState(changes.get(0).pos()).getSoundType();
+		level.playSound(null, reachable.get(reachable.size() - 1), soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
 	}
 
 	/**
@@ -128,14 +129,14 @@ public final class BlockPainter {
 		}
 
 		Undo undo = LAST_PAINT.remove(player.getUUID());
-		ServerLevel level = player.level();
+		ServerLevel level = player.serverLevel();
 		if (undo == null || undo.dimension() != level.dimension()) {
 			return;
 		}
 
 		restore(level, undo.changes());
-		SoundType soundType = undo.changes().getFirst().old().getSoundType();
-		level.playSound(null, undo.changes().getFirst().pos(), soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+		SoundType soundType = undo.changes().get(0).old().getSoundType();
+		level.playSound(null, undo.changes().get(0).pos(), soundType.getPlaceSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
 	}
 
 	static void restore(final ServerLevel level, final List<Change> changes) {
@@ -158,8 +159,8 @@ public final class BlockPainter {
 		if (painter != null) {
 			PainterSettings settings = PainterSettings.of(painter);
 			PainterSettings.Options options = settings.options().withRadius(settings.options().radius() + Integer.signum(delta));
-			painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withOptions(options));
-			player.sendOverlayMessage(Component.translatable("iroha.block_painter.radius.value", options.radius()));
+			IrohaDataComponents.PAINTER_SETTINGS.set(painter, settings.withOptions(options));
+			player.displayClientMessage(Component.translatable("iroha.block_painter.radius.value", options.radius()), true);
 		}
 	}
 
@@ -173,10 +174,10 @@ public final class BlockPainter {
 		}
 
 		PainterSettings settings = PainterSettings.of(painter).cycle(Integer.signum(direction));
-		painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings);
+		IrohaDataComponents.PAINTER_SETTINGS.set(painter, settings);
 		int slot = settings.selectedSlot();
 		if (slot >= 0 && !settings.items().get(slot).isEmpty()) {
-			player.sendOverlayMessage(settings.items().get(slot).getHoverName());
+			player.displayClientMessage(settings.items().get(slot).getHoverName(), true);
 		}
 	}
 
@@ -194,7 +195,7 @@ public final class BlockPainter {
 	 * Pick block on a block display, such as a color palette's: registers the block it shows.
 	 */
 	public static void pickDisplay(final ServerPlayer player, final int entityId) {
-		if (player.level().getEntity(entityId) instanceof Display.BlockDisplay display && player.isWithinEntityInteractionRange(display, 1.0)) {
+		if (player.level().getEntity(entityId) instanceof Display.BlockDisplay display && Reach.canInteractWithEntity(player, display, 1.0)) {
 			register(player, ((BlockDisplayAccessor) display).iroha$getBlockState());
 		}
 	}
@@ -212,7 +213,7 @@ public final class BlockPainter {
 		int empty = -1;
 		for (int slot = pattern.firstSlot(); slot < pattern.firstSlot() + pattern.rows(); slot++) {
 			if (ItemStack.isSameItem(items.get(slot), entry)) {
-				player.sendOverlayMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()));
+				player.displayClientMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()), true);
 				return;
 			}
 
@@ -222,13 +223,13 @@ public final class BlockPainter {
 		}
 
 		if (empty < 0) {
-			player.sendOverlayMessage(Component.translatable("iroha.block_painter.rows_full"));
+			player.displayClientMessage(Component.translatable("iroha.block_painter.rows_full"), true);
 			return;
 		}
 
 		items.set(empty, entry);
-		painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withItems(items));
-		player.sendOverlayMessage(entry.getHoverName());
+		IrohaDataComponents.PAINTER_SETTINGS.set(painter, settings.withItems(items));
+		player.displayClientMessage(entry.getHoverName(), true);
 	}
 
 	public static void openMenu(final ServerPlayer player) {
@@ -244,7 +245,7 @@ public final class BlockPainter {
 	public static void updateOptions(final ServerPlayer player, final PainterSettings.Options options) {
 		ItemStack painter = heldPainter(player);
 		if (painter != null) {
-			painter.set(IrohaDataComponents.PAINTER_SETTINGS, PainterSettings.of(painter).withOptions(options.sanitized()));
+			IrohaDataComponents.PAINTER_SETTINGS.set(painter, PainterSettings.of(painter).withOptions(options.sanitized()));
 		}
 	}
 

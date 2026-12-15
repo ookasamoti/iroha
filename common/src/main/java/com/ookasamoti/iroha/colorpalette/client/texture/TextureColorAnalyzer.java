@@ -4,17 +4,14 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.ookasamoti.iroha.mixin.SpriteContentsAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
-import net.minecraft.client.resources.metadata.animation.AnimationFrame;
 import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
-import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.util.ARGB;
+import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -44,7 +41,7 @@ public final class TextureColorAnalyzer {
 	private TextureColorAnalyzer() {
 	}
 
-	public record FaceTexture(Identifier textureId, TextureAtlasSprite sprite, int tintIndex) {
+	public record FaceTexture(ResourceLocation textureId, TextureAtlasSprite sprite, int tintIndex) {
 	}
 
 	/**
@@ -52,7 +49,7 @@ public final class TextureColorAnalyzer {
 	 * multiFace: このブロックが複数の異なるテクスチャを持つ場合true（面ハイライトを表示すべきかの判定に使う）。
 	 * overallAverageArgb: 6面すべての色の平均（同一座標での重複解決時に、面の均一性を比較する指標として使う）。
 	 */
-	public record TextureEntry(Identifier textureId, int argb, Direction direction, boolean multiFace, int overallAverageArgb) {
+	public record TextureEntry(ResourceLocation textureId, int argb, Direction direction, boolean multiFace, int overallAverageArgb) {
 	}
 
 	/**
@@ -67,7 +64,7 @@ public final class TextureColorAnalyzer {
 	 * アニメーションテクスチャは.mcmetaの読み込みも伴うので効果が大きい。
 	 */
 	public static final class ColorCache {
-		private final Map<Identifier, Integer> rawColors = new HashMap<>();
+		private final Map<ResourceLocation, Integer> rawColors = new HashMap<>();
 
 		int rawColor(TextureAtlasSprite sprite) {
 			return this.rawColors.computeIfAbsent(sprite.contents().name(), name -> averageColor(sprite));
@@ -79,24 +76,18 @@ public final class TextureColorAnalyzer {
 	 */
 	public static Map<Direction, FaceTexture> collectFaceTextures(BlockState state) {
 		Minecraft mc = Minecraft.getInstance();
-		BlockStateModel model = mc.getModelManager().getBlockStateModelSet().get(state);
-
-		List<BlockStateModelPart> parts = new ArrayList<>();
-		model.collectParts(RandomSource.create(GEOMETRY_SEED), parts);
+		BakedModel model = mc.getModelManager().getBlockModelShaper().getBlockModel(state);
 
 		Map<Direction, FaceTexture> result = new LinkedHashMap<>();
 		for (Direction direction : FACE_PRIORITY) {
-			for (BlockStateModelPart part : parts) {
-				List<BakedQuad> quads = part.getQuads(direction);
-				if (quads.isEmpty()) {
-					continue;
-				}
-				BakedQuad quad = quads.get(0);
-				TextureAtlasSprite sprite = quad.materialInfo().sprite();
-				int tintIndex = quad.materialInfo().tintIndex();
-				result.put(direction, new FaceTexture(sprite.contents().name(), sprite, tintIndex));
-				break;
+			List<BakedQuad> quads = model.getQuads(state, direction, RandomSource.create(GEOMETRY_SEED));
+			if (quads.isEmpty()) {
+				continue;
 			}
+			BakedQuad quad = quads.get(0);
+			TextureAtlasSprite sprite = quad.getSprite();
+			int tintIndex = quad.getTintIndex();
+			result.put(direction, new FaceTexture(sprite.contents().name(), sprite, tintIndex));
 		}
 		return result;
 	}
@@ -109,8 +100,8 @@ public final class TextureColorAnalyzer {
 		Map<Direction, FaceTexture> faces = collectFaceTextures(state);
 
 		// テクスチャ単位の最終色（tint適用済み）を先に計算する。
-		Map<Identifier, Integer> colorByTexture = new LinkedHashMap<>();
-		Map<Identifier, Direction> representativeDirection = new LinkedHashMap<>();
+		Map<ResourceLocation, Integer> colorByTexture = new LinkedHashMap<>();
+		Map<ResourceLocation, Direction> representativeDirection = new LinkedHashMap<>();
 		for (Map.Entry<Direction, FaceTexture> entry : faces.entrySet()) {
 			FaceTexture face = entry.getValue();
 			colorByTexture.computeIfAbsent(face.textureId(), id -> {
@@ -128,15 +119,15 @@ public final class TextureColorAnalyzer {
 		long sumB = 0;
 		for (Direction direction : faces.keySet()) {
 			int color = colorByTexture.get(faces.get(direction).textureId());
-			sumR += ARGB.red(color);
-			sumG += ARGB.green(color);
-			sumB += ARGB.blue(color);
+			sumR += ARGB32.red(color);
+			sumG += ARGB32.green(color);
+			sumB += ARGB32.blue(color);
 		}
 		int faceCount = Math.max(1, faces.size());
-		int overallAverageArgb = ARGB.color(255, (int) (sumR / faceCount), (int) (sumG / faceCount), (int) (sumB / faceCount));
+		int overallAverageArgb = ARGB32.color(255, (int) (sumR / faceCount), (int) (sumG / faceCount), (int) (sumB / faceCount));
 
 		List<TextureEntry> entries = new ArrayList<>();
-		for (Map.Entry<Identifier, Integer> entry : colorByTexture.entrySet()) {
+		for (Map.Entry<ResourceLocation, Integer> entry : colorByTexture.entrySet()) {
 			Direction direction = representativeDirection.get(entry.getKey());
 			entries.add(new TextureEntry(entry.getKey(), entry.getValue(), direction, multiFace, overallAverageArgb));
 		}
@@ -147,15 +138,14 @@ public final class TextureColorAnalyzer {
 	}
 
 	private static int applyTint(BlockState state, int tintIndex, int rawColor) {
-		BlockTintSource tintSource = Minecraft.getInstance().getBlockColors().getTintSource(state, tintIndex);
-		if (tintSource == null) {
+		int tint = Minecraft.getInstance().getBlockColors().getColor(state, null, null, tintIndex);
+		if (tint == -1) {
 			return rawColor;
 		}
-		int tint = tintSource.color(state);
-		int r = ARGB.red(rawColor) * ARGB.red(tint) / 255;
-		int g = ARGB.green(rawColor) * ARGB.green(tint) / 255;
-		int b = ARGB.blue(rawColor) * ARGB.blue(tint) / 255;
-		return ARGB.color(255, r, g, b);
+		int r = ARGB32.red(rawColor) * ARGB32.red(tint) / 255;
+		int g = ARGB32.green(rawColor) * ARGB32.green(tint) / 255;
+		int b = ARGB32.blue(rawColor) * ARGB32.blue(tint) / 255;
+		return ARGB32.color(255, r, g, b);
 	}
 
 	/**
@@ -197,10 +187,14 @@ public final class TextureColorAnalyzer {
 		}
 
 		if (count == 0) {
-			return ARGB.color(255, 0, 0, 0);
+			return ARGB32.color(255, 0, 0, 0);
 		}
 
-		return ARGB.color(255, (int) (sumR / count), (int) (sumG / count), (int) (sumB / count));
+		return ARGB32.color(255, (int) (sumR / count), (int) (sumG / count), (int) (sumB / count));
+	}
+
+	private static int swapRedBlue(final int color) {
+		return color & 0xFF00FF00 | (color & 0xFF) << 16 | color >> 16 & 0xFF;
 	}
 
 	/**
@@ -211,13 +205,14 @@ public final class TextureColorAnalyzer {
 		long[] sums = new long[4];
 		for (int y = top; y < top + height; y++) {
 			for (int x = left; x < left + width; x++) {
-				int pixel = image.getPixel(x, y);
-				if (!includeTransparent && ARGB.alpha(pixel) == 0) {
+				// NativeImage stores ABGR here: swapping red and blue gives ARGB
+				int pixel = swapRedBlue(image.getPixelRGBA(x, y));
+				if (!includeTransparent && ARGB32.alpha(pixel) == 0) {
 					continue;
 				}
-				sums[0] += ARGB.red(pixel);
-				sums[1] += ARGB.green(pixel);
-				sums[2] += ARGB.blue(pixel);
+				sums[0] += ARGB32.red(pixel);
+				sums[1] += ARGB32.green(pixel);
+				sums[2] += ARGB32.blue(pixel);
 				sums[3]++;
 			}
 		}
@@ -236,7 +231,7 @@ public final class TextureColorAnalyzer {
 	 *   時間平均ではその表示時間を今のフレームと次のフレームに半分ずつ配分したのと同じになる
 	 * .mcmetaが読めない場合は、全フレームを均等に扱う。
 	 */
-	private static double[] frameWeights(Identifier spriteName, int frameCount) {
+	private static double[] frameWeights(ResourceLocation spriteName, int frameCount) {
 		double[] weights = new double[frameCount];
 		weights[0] = 1;
 		if (frameCount <= 1) {
@@ -247,7 +242,7 @@ public final class TextureColorAnalyzer {
 		try {
 			Optional<Resource> resource = Minecraft.getInstance().getResourceManager()
 				.getResource(SpriteSource.TEXTURE_ID_CONVERTER.idToFile(spriteName));
-			animation = resource.isPresent() ? resource.get().metadata().getSection(AnimationMetadataSection.TYPE).orElse(null) : null;
+			animation = resource.isPresent() ? resource.get().metadata().getSection(AnimationMetadataSection.SERIALIZER).orElse(null) : null;
 		} catch (IOException | RuntimeException e) {
 			animation = null;
 		}
@@ -258,16 +253,15 @@ public final class TextureColorAnalyzer {
 		}
 
 		List<int[]> frames = new ArrayList<>();
-		if (animation.frames().isEmpty()) {
-			for (int index = 0; index < frameCount; index++) {
-				frames.add(new int[] {index, animation.defaultFrameTime()});
+		animation.forEachFrame((index, time) -> {
+			if (time > 0 && index >= 0 && index < frameCount) {
+				frames.add(new int[] {index, time});
 			}
-		} else {
-			for (AnimationFrame frame : animation.frames().get()) {
-				int time = frame.timeOr(animation.defaultFrameTime());
-				if (time > 0 && frame.index() >= 0 && frame.index() < frameCount) {
-					frames.add(new int[] {frame.index(), time});
-				}
+		});
+		if (frames.isEmpty()) {
+			// No frame list: every frame in order, each for the default time
+			for (int index = 0; index < frameCount; index++) {
+				frames.add(new int[] {index, animation.getDefaultFrameTime()});
 			}
 		}
 
@@ -279,7 +273,7 @@ public final class TextureColorAnalyzer {
 		for (int i = 0; i < frames.size(); i++) {
 			int index = frames.get(i)[0];
 			int time = frames.get(i)[1];
-			if (animation.interpolatedFrames()) {
+			if (animation.isInterpolatedFrames()) {
 				int next = frames.get((i + 1) % frames.size())[0];
 				weights[index] += time / 2.0;
 				weights[next] += time / 2.0;

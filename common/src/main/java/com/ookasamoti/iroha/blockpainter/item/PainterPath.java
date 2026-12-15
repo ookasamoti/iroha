@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockpainter.item;
 
+import net.minecraft.util.Mth;
 import it.unimi.dsi.fastutil.longs.Long2DoubleMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.ArrayList;
@@ -47,7 +48,7 @@ public final class PainterPath {
 						int apY = y - a.getY();
 						int apZ = z - a.getZ();
 						// The point of the segment nearest this block
-						double t = lengthSqr == 0.0 ? 0.0 : Math.clamp((apX * (double) abX + apY * (double) abY + apZ * (double) abZ) / lengthSqr, 0.0, 1.0);
+						double t = lengthSqr == 0.0 ? 0.0 : Mth.clamp((apX * (double) abX + apY * (double) abY + apZ * (double) abZ) / lengthSqr, 0.0, 1.0);
 						double dX = apX - t * abX;
 						double dY = apY - t * abY;
 						double dZ = apZ - t * abZ;
@@ -80,7 +81,7 @@ public final class PainterPath {
 		double spacing = Math.max(1.0, radius / 2.0);
 		List<Integer> kept = new ArrayList<>();
 		for (int i = 0; i < path.size(); i++) {
-			if (kept.isEmpty() || i == path.size() - 1 || Math.sqrt(path.get(i).distSqr(path.get(kept.getLast()))) >= spacing) {
+			if (kept.isEmpty() || i == path.size() - 1 || Math.sqrt(path.get(i).distSqr(path.get(kept.get(kept.size() - 1)))) >= spacing) {
 				kept.add(i);
 			}
 		}
