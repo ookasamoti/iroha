@@ -43,7 +43,7 @@ public final class IrohaDataComponents {
 		GHOST_ENTRY = IrohaRegistration.register(
 			BuiltInRegistries.DATA_COMPONENT_TYPE,
 			Iroha.id("ghost_entry"),
-			DataComponentType.<Unit>builder().persistent(Unit.CODEC).networkSynchronized(Unit.STREAM_CODEC).build()
+			DataComponentType.<Unit>builder().persistent(com.mojang.serialization.Codec.unit(Unit.INSTANCE)).networkSynchronized(net.minecraft.network.codec.StreamCodec.unit(Unit.INSTANCE)).build()
 		);
 		PALETTE_STATE = IrohaRegistration.register(
 			BuiltInRegistries.DATA_COMPONENT_TYPE,

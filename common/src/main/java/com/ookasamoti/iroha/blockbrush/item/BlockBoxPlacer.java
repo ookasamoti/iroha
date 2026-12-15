@@ -1,6 +1,5 @@
 package com.ookasamoti.iroha.blockbrush.item;
 
-import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import java.lang.reflect.Method;
 import java.util.Set;
@@ -10,17 +9,15 @@ import net.minecraft.core.FrontAndTop;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
@@ -37,17 +34,12 @@ import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.RedstoneSide;
-import net.minecraft.world.level.block.state.properties.SideChainPart;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.ticks.LevelTickAccess;
-import net.minecraft.world.ticks.ScheduledTick;
-import net.minecraft.world.ticks.TickPriority;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,14 +53,13 @@ public final class BlockBoxPlacer {
 	private static final Set<Class<?>> PLACEMENT_VALUE_TYPES = Set.of(
 		Direction.class, Direction.Axis.class, FrontAndTop.class, AttachFace.class, Half.class, StairsShape.class,
 		RailShape.class, DoubleBlockHalf.class, BedPart.class, ChestType.class, DoorHingeSide.class,
-		BellAttachType.class, WallSide.class, RedstoneSide.class, SideChainPart.class
+		BellAttachType.class, WallSide.class, RedstoneSide.class
 	);
 	private static final Set<String> PLACEMENT_PROPERTY_NAMES = Set.of(
 		"waterlogged", "north", "east", "south", "west", "up", "down", "rotation", "in_wall", "powered",
 		"signal_fire", "hanging", "attached"
 	);
 
-	private static final Identifier PALETTE_BLOCK_MODEL = Iroha.id("palette_entry");
 
 	/**
 	 * Whether a Block Box placement is running, for mixins that change what happens while a block is placed (see
@@ -96,7 +87,6 @@ public final class BlockBoxPlacer {
 	 */
 	private static BlockPos placedPos = BlockPos.ZERO;
 
-	private static final RandomSource RANDOM = RandomSource.create();
 
 	/**
 	 * Whether a block class reacts to neighbour changes in neighborChanged, not only in updateShape.
@@ -105,16 +95,36 @@ public final class BlockBoxPlacer {
 		@Override
 		protected Boolean computeValue(final Class<?> type) {
 			for (Class<?> current = type; current != null && current != BlockBehaviour.class; current = current.getSuperclass()) {
-				for (Method method : current.getDeclaredMethods()) {
-					if (method.getName().equals("neighborChanged")) {
-						return true;
-					}
+				try {
+					current.getDeclaredMethod(NEIGHBOR_CHANGED.getName(), NEIGHBOR_CHANGED.getParameterTypes());
+					return true;
+				} catch (NoSuchMethodException e) {
+					// Not overridden here
 				}
 			}
 
 			return false;
 		}
 	};
+
+	/**
+	 * BlockBehaviour#neighborChanged, found by its parameters as its name differs once obfuscated or remapped.
+	 */
+	private static final Method NEIGHBOR_CHANGED = neighborChanged();
+
+	private static Method neighborChanged() {
+		Class<?>[] parameters = {
+			BlockState.class, net.minecraft.world.level.Level.class, BlockPos.class, Block.class,
+			BlockPos.class, boolean.class
+		};
+		for (Method method : BlockBehaviour.class.getDeclaredMethods()) {
+			if (method.getReturnType() == void.class && java.util.Arrays.equals(method.getParameterTypes(), parameters)) {
+				return method;
+			}
+		}
+
+		throw new IllegalStateException("BlockBehaviour#neighborChanged not found");
+	}
 
 	private BlockBoxPlacer() {
 	}
@@ -147,7 +157,7 @@ public final class BlockBoxPlacer {
 			return stack;
 		}
 
-		ItemStack shown = state.getCloneItemStack(level, pos, false);
+		ItemStack shown = state.getBlock().getCloneItemStack(level, pos, state);
 		if (shown.isEmpty()) {
 			return ItemStack.EMPTY;
 		}
@@ -159,12 +169,11 @@ public final class BlockBoxPlacer {
 	}
 
 	/**
-	 * Remembers {@code state} on the entry and has it drawn with the block's model (see BlockStateItemModel), since
+	 * Remembers {@code state} on the entry and has it drawn with the block's model (see LegacyItemModels), since
 	 * the item alone would not show the difference.
 	 */
 	private static void setState(final ItemStack stack, final BlockState state) {
 		stack.set(IrohaDataComponents.PALETTE_STATE, state);
-		stack.set(DataComponents.ITEM_MODEL, PALETTE_BLOCK_MODEL);
 	}
 
 	/**
@@ -259,10 +268,10 @@ public final class BlockBoxPlacer {
 	 * fits, sets it, applies the item's block entity data and runs the block's placement callback.
 	 */
 	private static @Nullable BlockState placeState(final ServerPlayer player, final BlockPlaceContext context, final BlockState placementState) {
-		ServerLevel level = player.level();
+		ServerLevel level = player.serverLevel();
 		BlockPos pos = context.getClickedPos();
 		BlockState state = Block.updateFromNeighbourShapes(placementState, level, pos);
-		if (!state.canSurvive(level, pos) || !level.isUnobstructed(state, pos, CollisionContext.placementContext(player))) {
+		if (!state.canSurvive(level, pos) || !level.isUnobstructed(state, pos, CollisionContext.of(player))) {
 			return null;
 		}
 
@@ -295,67 +304,22 @@ public final class BlockBoxPlacer {
 		// updateShape asks canSurvive itself, which must answer as usual then
 		checking = true;
 		try {
-			TickRecorder ticks = new TickRecorder();
+			// updateShape schedules its ticks on the level itself: one at pos for the block means it would break
+			if (!(level instanceof LevelAccessor accessor)) {
+				return false;
+			}
+
+			boolean tickedBefore = accessor.getBlockTicks().hasScheduledTick(pos, state.getBlock());
 			for (Direction direction : Direction.values()) {
 				BlockPos neighbourPos = pos.relative(direction);
-				if (state.updateShape(level, ticks, pos, direction, neighbourPos, level.getBlockState(neighbourPos), RANDOM) != state) {
+				if (state.updateShape(direction, level.getBlockState(neighbourPos), accessor, pos, neighbourPos) != state) {
 					return false;
 				}
 			}
 
-			return !ticks.blockTickScheduled;
+			return tickedBefore || !accessor.getBlockTicks().hasScheduledTick(pos, state.getBlock());
 		} finally {
 			checking = false;
-		}
-	}
-
-	/**
-	 * Takes the ticks updateShape schedules instead of scheduling them, noting whether any is a block tick.
-	 */
-	private static final class TickRecorder implements ScheduledTickAccess {
-		private boolean blockTickScheduled;
-
-		@Override
-		public <T> ScheduledTick<T> createTick(final BlockPos pos, final T type, final int tickDelay, final TickPriority priority) {
-			return new ScheduledTick<>(type, pos, tickDelay, priority, 0L);
-		}
-
-		@Override
-		public <T> ScheduledTick<T> createTick(final BlockPos pos, final T type, final int tickDelay) {
-			return this.createTick(pos, type, tickDelay, TickPriority.NORMAL);
-		}
-
-		@Override
-		public LevelTickAccess<Block> getBlockTicks() {
-			return new Ticks<>(() -> this.blockTickScheduled = true);
-		}
-
-		@Override
-		public LevelTickAccess<Fluid> getFluidTicks() {
-			return new Ticks<>(() -> {
-			});
-		}
-
-		private record Ticks<T>(Runnable onSchedule) implements LevelTickAccess<T> {
-			@Override
-			public void schedule(final ScheduledTick<T> tick) {
-				this.onSchedule.run();
-			}
-
-			@Override
-			public boolean hasScheduledTick(final BlockPos pos, final T type) {
-				return false;
-			}
-
-			@Override
-			public boolean willTickThisTick(final BlockPos pos, final T type) {
-				return false;
-			}
-
-			@Override
-			public int count() {
-				return 0;
-			}
 		}
 	}
 

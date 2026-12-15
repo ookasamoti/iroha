@@ -66,7 +66,7 @@ public class IrohaNeoForge {
 		ItemStack previous = new ItemStack(Items.DEBUG_STICK);
 		for (Item item : Iroha.operatorTabItems()) {
 			ItemStack stack = new ItemStack(item);
-			event.insertAfter(previous, stack, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+			event.getEntries().putAfter(previous, stack, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
 			previous = stack;
 		}
 	}

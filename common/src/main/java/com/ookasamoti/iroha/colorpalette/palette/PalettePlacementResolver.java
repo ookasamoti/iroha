@@ -1,6 +1,6 @@
 package com.ookasamoti.iroha.colorpalette.palette;
 
-import net.minecraft.util.ARGB;
+import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.world.phys.Vec3;
 import com.ookasamoti.iroha.colorpalette.network.PaletteColorEntry;
 
@@ -50,7 +50,7 @@ public final class PalettePlacementResolver {
 	public static List<PlacedEntry> resolve(PaletteLayout layout, List<PaletteColorEntry> entries, boolean align) {
 		List<Candidate> candidates = new ArrayList<>(entries.size());
 		for (PaletteColorEntry entry : entries) {
-			Hsv hsv = Hsv.fromRgb(ARGB.red(entry.argb()), ARGB.green(entry.argb()), ARGB.blue(entry.argb()));
+			Hsv hsv = Hsv.fromRgb(ARGB32.red(entry.argb()), ARGB32.green(entry.argb()), ARGB32.blue(entry.argb()));
 			candidates.add(new Candidate(layout.position(hsv), entry));
 		}
 
@@ -158,9 +158,9 @@ public final class PalettePlacementResolver {
 	}
 
 	private static long colorDistanceSqr(int a, int b) {
-		long dr = ARGB.red(a) - ARGB.red(b);
-		long dg = ARGB.green(a) - ARGB.green(b);
-		long db = ARGB.blue(a) - ARGB.blue(b);
+		long dr = ARGB32.red(a) - ARGB32.red(b);
+		long dg = ARGB32.green(a) - ARGB32.green(b);
+		long db = ARGB32.blue(a) - ARGB32.blue(b);
 		return dr * dr + dg * dg + db * db;
 	}
 }

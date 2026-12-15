@@ -23,9 +23,12 @@ import org.jspecify.annotations.Nullable;
 /**
  * Turns clicks into Block Painter requests:
  * <ul>
- *   <li>left click paints around the clicked block; held, it traces a path through every block the crosshair
+ *   <li>right click paints around the clicked block; held, it traces a path through every block the crosshair
  *   passes over and paints along all of it on release</li>
- *   <li>right click undoes the last paint</li>
+ *   <li>left click undoes the last paint</li>
+ * </ul>
+ * The same sides as the Block Brush, which paints with right click and restores with left click.
+ * <ul>
  *   <li>pick block registers the looked at block in the first empty row</li>
  *   <li>the palette hotkey (shared with the Block Brush) + right click opens the menu, + wheel moves the selected row</li>
  *   <li>the radius hotkey + wheel widens (up) or narrows (down) the radius by 1</li>
@@ -43,7 +46,7 @@ public final class BlockPainterClient {
 	 */
 	private static long lastUseTick = Long.MIN_VALUE;
 	/**
-	 * The blocks pointed at since left click was pressed, in order; null while it is not held.
+	 * The blocks pointed at since right click was pressed, in order; null while it is not held.
 	 */
 	private static @Nullable List<BlockPos> path;
 
@@ -54,8 +57,17 @@ public final class BlockPainterClient {
 		return player != null && player.getMainHandItem().getItem() instanceof BlockPainterItem;
 	}
 
-	public static void onEndTick() {
+	public static void onEndTick(final Minecraft minecraft) {
 		tick++;
+		// Right click let go (or a screen opened): paint the path traced while it was held
+		if (path != null && (!minecraft.options.keyUse.isDown() || minecraft.screen != null)) {
+			List<BlockPos> finished = path;
+			path = null;
+			if (!finished.isEmpty() && minecraft.player != null) {
+				IrohaPayloads.sendToServer(new PainterPayloads.Paint(finished));
+				swing(minecraft.player);
+			}
+		}
 	}
 
 	/**
@@ -65,47 +77,30 @@ public final class BlockPainterClient {
 		boolean held = lastUseTick >= tick - 1;
 		lastUseTick = tick;
 		if (held) {
+			// Vanilla calls again every tick while right click is held: the path grows
+			if (path != null) {
+				extendPath(minecraft);
+			}
+
 			return 0;
 		}
 
 		if (BlockBrushClient.PALETTE_KEY.isDown()) {
 			IrohaPayloads.sendToServer(PainterPayloads.Open.INSTANCE);
 		} else {
-			IrohaPayloads.sendToServer(PainterPayloads.Undo.INSTANCE);
-			swing(minecraft.player);
+			path = new ArrayList<>();
+			extendPath(minecraft);
 		}
 
 		return 0;
 	}
 
 	/**
-	 * Handles attack (left click) being pressed.
+	 * Handles attack (left click) being pressed: undoes the last paint.
 	 */
 	public static void attack(final Minecraft minecraft) {
-		path = new ArrayList<>();
-		extendPath(minecraft);
-	}
-
-	/**
-	 * Called every tick: {@code down} tells whether left click is still held (and no screen is open). The path
-	 * grows while it is, and is painted once it is let go.
-	 */
-	public static void continueAttack(final Minecraft minecraft, final boolean down) {
-		if (path == null) {
-			return;
-		}
-
-		if (down) {
-			extendPath(minecraft);
-			return;
-		}
-
-		List<BlockPos> finished = path;
-		path = null;
-		if (!finished.isEmpty()) {
-			IrohaPayloads.sendToServer(new PainterPayloads.Paint(finished));
-			swing(minecraft.player);
-		}
+		IrohaPayloads.sendToServer(PainterPayloads.Undo.INSTANCE);
+		swing(minecraft.player);
 	}
 
 	private static void extendPath(final Minecraft minecraft) {
@@ -153,6 +148,6 @@ public final class BlockPainterClient {
 	}
 
 	private static void swing(final LocalPlayer player) {
-		player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getInteractAnimation(), false);
+		player.swing(InteractionHand.MAIN_HAND);
 	}
 }

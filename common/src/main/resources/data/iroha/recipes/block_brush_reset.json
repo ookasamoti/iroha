@@ -2,7 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "category": "equipment",
   "ingredients": [
-    "iroha:block_brush"
+    {
+      "item": "iroha:block_brush"
+    }
   ],
   "result": {
     "id": "iroha:block_brush"

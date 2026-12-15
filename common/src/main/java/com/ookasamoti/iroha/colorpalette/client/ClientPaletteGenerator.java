@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -30,7 +30,7 @@ public final class ClientPaletteGenerator {
 
 		for (Block block : BlockEligibility.collectEligibleBlocks(filter)) {
 			BlockState state = block.defaultBlockState();
-			Identifier blockId = BuiltInRegistries.BLOCK.getKey(block);
+			ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
 
 			TextureColorAnalyzer.Analysis analysis = TextureColorAnalyzer.analyze(state, cache);
 			// 全面同一テクスチャのみ：テクスチャが1種類で、6面すべてに面がある（モデルの面が欠けていない）ブロックだけ残す
