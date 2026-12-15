@@ -276,8 +276,8 @@ public final class BlockPainter {
 
 	/**
 	 * Which blocks may be painted over. Blocks are compared by material too, so listing oak planks also covers oak
-	 * stairs. With the list empty every block may be; the pattern's own blocks may be unless blacklisted, so
-	 * painting again over a painted area works even with a whitelist.
+	 * stairs. A whitelist always takes the pattern's own blocks too, so painting again over a painted area works:
+	 * with the list empty only those are painted over. A blacklist that is empty lets every block be.
 	 */
 	private record Targets(Set<Block> listed, Set<Block> patternBlocks, boolean whitelist) {
 		static Targets of(final PainterSettings settings) {
@@ -291,10 +291,6 @@ public final class BlockPainter {
 		}
 
 		boolean includes(final Block block) {
-			if (this.listed.isEmpty()) {
-				return true;
-			}
-
 			Block material = BlockBrushPainter.findBase(block);
 			boolean isListed = this.listed.contains(material) || this.listed.contains(block);
 			if (!this.whitelist) {
