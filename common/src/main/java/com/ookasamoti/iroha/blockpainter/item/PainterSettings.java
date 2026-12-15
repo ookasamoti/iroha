@@ -172,7 +172,7 @@ public record PainterSettings(
 		public static final int MAX_WEIGHT = 100;
 		public static final double MAX_NOISE = 10.0;
 		public static final int MAX_CLUSTER_SIZE = 64;
-		public static final Options DEFAULT = new Options(6, PainterPattern.GRADIENT, defaultWeights(), 0.7, 1, 5, false, true);
+		public static final Options DEFAULT = new Options(6, PainterPattern.GRADIENT, defaultWeights(), 0.7, 1, 5, true, true);
 		public static final Codec<Options> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.intRange(MIN_RADIUS, MAX_RADIUS).optionalFieldOf("radius", DEFAULT.radius).forGetter(Options::radius),
 			PainterPattern.CODEC.optionalFieldOf("pattern", DEFAULT.pattern).forGetter(Options::pattern),
