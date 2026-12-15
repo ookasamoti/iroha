@@ -1,0 +1,54 @@
+// Uploads the loader jars to Modrinth and CurseForge: ./gradlew publishMods
+// The tokens come from the MODRINTH_TOKEN and CURSEFORGE_TOKEN environment variables, or the modrinth_token and
+// curseforge_token properties in the user's ~/.gradle/gradle.properties. Without both, or with
+// -Ppublish_dry_run=true, nothing is uploaded and the files and requests are written to build/publishMods instead.
+// The release notes are CHANGELOG.md.
+
+def loaderNames = [fabric: 'Fabric', neoforge: 'NeoForge', forge: 'Forge'].findAll { findProject(":${it.key}") != null }
+def versionList = { String loader ->
+    String value = findProperty("publish_${loader}_minecraft_versions") ?: property('publish_minecraft_versions')
+    value.split(',')*.trim()
+}
+def modrinthToken = providers.environmentVariable('MODRINTH_TOKEN').orElse(providers.gradleProperty('modrinth_token'))
+def curseforgeToken = providers.environmentVariable('CURSEFORGE_TOKEN').orElse(providers.gradleProperty('curseforge_token'))
+
+publishMods {
+    type = BETA
+    changelog = providers.fileContents(layout.projectDirectory.file('CHANGELOG.md')).asText
+    dryRun = !modrinthToken.isPresent() || !curseforgeToken.isPresent() || findProperty('publish_dry_run') == 'true'
+
+    loaderNames.each { loader, loaderName ->
+        List<String> minecraftVersionNames = versionList(loader)
+        String range = minecraftVersionNames.size() == 1 ? minecraftVersionNames[0] : "${minecraftVersionNames.first()}-${minecraftVersionNames.last()}"
+        String title = "Iroha ${project.version} for ${loaderName} ${range}"
+
+        modrinth("modrinth${loaderName}") {
+            accessToken = modrinthToken
+            projectId = property('modrinth_project_id')
+            file project(":${loader}")
+            version = "${project.version}-${loader}"
+            displayName = title
+            modLoaders.add(loader)
+            minecraftVersions.addAll(minecraftVersionNames)
+            if (loader == 'fabric') {
+                requires {
+                    slug = 'fabric-api'
+                }
+            }
+        }
+
+        curseforge("curseforge${loaderName}") {
+            accessToken = curseforgeToken
+            projectId = property('curseforge_project_id')
+            file project(":${loader}")
+            displayName = title
+            modLoaders.add(loader)
+            minecraftVersions.addAll(minecraftVersionNames)
+            client = true
+            server = true
+            if (loader == 'fabric') {
+                requires('fabric-api')
+            }
+        }
+    }
+}
