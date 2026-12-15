@@ -31,7 +31,6 @@ public class IrohaNeoForgeClient {
 			event.register(Iroha.id("selected_entry"), SelectedEntryItemModel.Unbaked.MAP_CODEC);
 		});
 		modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
-			event.registerCategory(BlockBrushClient.CATEGORY);
 			event.register(BlockBrushClient.PALETTE_KEY);
 			event.register(BlockPainterClient.RADIUS_KEY);
 		});

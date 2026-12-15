@@ -5,7 +5,7 @@ import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import com.ookasamoti.iroha.blockpainter.item.BlockPainter;
 import com.ookasamoti.iroha.registry.IrohaItems;
 import java.util.List;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import com.ookasamoti.iroha.colorpalette.palette.PaletteGenerationService;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,8 +24,8 @@ public final class Iroha {
 	private Iroha() {
 	}
 
-	public static Identifier id(final String path) {
-		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	public static ResourceLocation id(final String path) {
+		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
 	}
 
 	public static void onPlayerJoin(final ServerPlayer player) {

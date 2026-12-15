@@ -4,7 +4,7 @@
     "property": "minecraft:display_context",
     "cases": [
       {
-        "when": ["gui", "ground", "fixed", "on_shelf"],
+        "when": ["gui", "ground", "fixed"],
         "model": {
           "type": "minecraft:special",
           "base": "iroha:item/block_box",

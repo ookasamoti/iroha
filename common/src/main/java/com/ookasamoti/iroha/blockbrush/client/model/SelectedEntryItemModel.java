@@ -9,10 +9,9 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemModels;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.ResolvableModel;
-import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,7 +34,7 @@ public class SelectedEntryItemModel implements ItemModel {
 		final ItemModelResolver resolver,
 		final ItemDisplayContext displayContext,
 		final @Nullable ClientLevel level,
-		final @Nullable ItemOwner owner,
+		final @Nullable LivingEntity owner,
 		final int seed
 	) {
 		output.appendModelIdentityElement(this);
@@ -63,8 +62,8 @@ public class SelectedEntryItemModel implements ItemModel {
 		}
 
 		@Override
-		public ItemModel bake(final ItemModel.BakingContext context, final Matrix4fc transformation) {
-			return new SelectedEntryItemModel(this.fallback.bake(context, transformation));
+		public ItemModel bake(final ItemModel.BakingContext context) {
+			return new SelectedEntryItemModel(this.fallback.bake(context));
 		}
 	}
 }

@@ -5,7 +5,7 @@ package com.ookasamoti.iroha.blockpainter.client;
  * atlas once and copied to the screen from there; the copy is what gets the color (see GuiRendererMixin), so the
  * same item can be drawn plain in one place and darkened in another.
  *
- * <p>Set {@link #color} around a GuiGraphicsExtractor item call: the item render state it creates takes the color
+ * <p>Set {@link #color} around a GuiGraphics item call: the item render state it creates takes the color
  * (see GuiItemRenderStateMixin).
  */
 public final class GuiItemTint {
