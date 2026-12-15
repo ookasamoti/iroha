@@ -1,6 +1,7 @@
 package com.ookasamoti.iroha.colorpalette.block;
 
 import com.ookasamoti.iroha.colorpalette.client.PaletteBlockClient;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -18,8 +19,15 @@ import net.minecraft.world.phys.BlockHitResult;
  * ストラクチャーブロックと同じく、クリエイティブかつゲームマスター権限を持つプレイヤーだけが扱える。
  */
 public class PaletteBlock extends BaseEntityBlock implements GameMasterBlock {
+	public static final MapCodec<PaletteBlock> CODEC = simpleCodec(PaletteBlock::new);
+
 	public PaletteBlock(final BlockBehaviour.Properties properties) {
 		super(properties);
+	}
+
+	@Override
+	protected MapCodec<PaletteBlock> codec() {
+		return CODEC;
 	}
 
 	@Override
