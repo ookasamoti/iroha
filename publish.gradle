@@ -14,7 +14,8 @@ def curseforgeToken = providers.environmentVariable('CURSEFORGE_TOKEN').orElse(p
 
 publishMods {
     type = BETA
-    changelog = providers.fileContents(layout.projectDirectory.file('CHANGELOG.md')).asText
+    // Read as UTF-8: Gradle would otherwise use the system encoding, which garbles Japanese on Windows
+    changelog = providers.provider { file('CHANGELOG.md').getText('UTF-8') }
     dryRun = !modrinthToken.isPresent() || !curseforgeToken.isPresent() || findProperty('publish_dry_run') == 'true'
 
     loaderNames.each { loader, loaderName ->
@@ -30,6 +31,8 @@ publishMods {
             displayName = title
             modLoaders.add(loader)
             minecraftVersions.addAll(minecraftVersionNames)
+            // The client needs it for the tools and screens, the server for the items and painting
+            environment = CLIENT_AND_SERVER
             if (loader == 'fabric') {
                 requires {
                     slug = 'fabric-api'
