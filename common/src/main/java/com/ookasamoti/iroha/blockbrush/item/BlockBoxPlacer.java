@@ -10,7 +10,7 @@ import net.minecraft.core.FrontAndTop;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -68,7 +68,7 @@ public final class BlockBoxPlacer {
 		"signal_fire", "hanging", "attached"
 	);
 
-	private static final Identifier PALETTE_BLOCK_MODEL = Iroha.id("palette_entry");
+	private static final ResourceLocation PALETTE_BLOCK_MODEL = Iroha.id("palette_entry");
 
 	/**
 	 * Whether a Block Box placement is running, for mixins that change what happens while a block is placed (see
@@ -105,16 +105,36 @@ public final class BlockBoxPlacer {
 		@Override
 		protected Boolean computeValue(final Class<?> type) {
 			for (Class<?> current = type; current != null && current != BlockBehaviour.class; current = current.getSuperclass()) {
-				for (Method method : current.getDeclaredMethods()) {
-					if (method.getName().equals("neighborChanged")) {
-						return true;
-					}
+				try {
+					current.getDeclaredMethod(NEIGHBOR_CHANGED.getName(), NEIGHBOR_CHANGED.getParameterTypes());
+					return true;
+				} catch (NoSuchMethodException e) {
+					// Not overridden here
 				}
 			}
 
 			return false;
 		}
 	};
+
+	/**
+	 * BlockBehaviour#neighborChanged, found by its parameters as its name differs once obfuscated or remapped.
+	 */
+	private static final Method NEIGHBOR_CHANGED = neighborChanged();
+
+	private static Method neighborChanged() {
+		Class<?>[] parameters = {
+			BlockState.class, net.minecraft.world.level.Level.class, BlockPos.class, Block.class,
+			net.minecraft.world.level.redstone.Orientation.class, boolean.class
+		};
+		for (Method method : BlockBehaviour.class.getDeclaredMethods()) {
+			if (method.getReturnType() == void.class && java.util.Arrays.equals(method.getParameterTypes(), parameters)) {
+				return method;
+			}
+		}
+
+		throw new IllegalStateException("BlockBehaviour#neighborChanged not found");
+	}
 
 	private BlockBoxPlacer() {
 	}

@@ -4,7 +4,7 @@ import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 
@@ -24,7 +24,7 @@ public final class PainterIcon {
 	private PainterIcon() {
 	}
 
-	public static void draw(final GuiGraphicsExtractor graphics, final Font font, final ItemStack painter, final int x, final int y) {
+	public static void draw(final GuiGraphics graphics, final Font font, final ItemStack painter, final int x, final int y) {
 		PainterSettings settings = PainterSettings.of(painter);
 		List<ItemStack> items = settings.items();
 		PainterPattern pattern = settings.options().pattern();
@@ -47,11 +47,11 @@ public final class PainterIcon {
 		drawBlock(graphics, items, selected, x, y + 4, SELECTED_SCALE, false);
 
 		String radius = Integer.toString(settings.options().radius());
-		graphics.text(font, radius, x + 19 - 2 - font.width(radius), y + 6 + 3, -1, true);
+		graphics.drawString(font, radius, x + 19 - 2 - font.width(radius), y + 6 + 3, -1, true);
 	}
 
 	private static void drawBlock(
-		final GuiGraphicsExtractor graphics, final List<ItemStack> items, final int slot, final int x, final int y, final float scale, final boolean dark
+		final GuiGraphics graphics, final List<ItemStack> items, final int slot, final int x, final int y, final float scale, final boolean dark
 	) {
 		if (slot < 0 || items.get(slot).isEmpty()) {
 			return;
@@ -63,7 +63,7 @@ public final class PainterIcon {
 		pose.scale(scale, scale);
 		GuiItemTint.color = dark ? GuiItemTint.DARK : GuiItemTint.NONE;
 		try {
-			graphics.fakeItem(items.get(slot), 0, 0);
+			graphics.renderFakeItem(items.get(slot), 0, 0);
 		} finally {
 			GuiItemTint.color = GuiItemTint.NONE;
 		}

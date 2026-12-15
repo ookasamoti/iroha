@@ -3,7 +3,7 @@ package com.ookasamoti.iroha.registry;
 import java.util.List;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 
 /**
@@ -40,7 +40,7 @@ public final class IrohaRegistration {
 		return Registry.register(registry, key, value);
 	}
 
-	static <V, T extends V> T register(final Registry<V> registry, final Identifier id, final T value) {
+	static <V, T extends V> T register(final Registry<V> registry, final ResourceLocation id, final T value) {
 		return Registry.register(registry, id, value);
 	}
 }

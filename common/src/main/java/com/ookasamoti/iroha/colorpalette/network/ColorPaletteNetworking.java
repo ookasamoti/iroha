@@ -35,7 +35,7 @@ public final class ColorPaletteNetworking {
 		try {
 			PaletteInstance palette = PaletteGenerationService.generate(level, payload.origin(), blockEntity.getSettings(), payload.entries());
 			broadcastHighlights(level);
-			player.sendOverlayMessage(Component.translatable("iroha.palette_block.generate.success", palette.displayIds().size()));
+			player.displayClientMessage(Component.translatable("iroha.palette_block.generate.success", palette.displayIds().size()), true);
 		} catch (Exception e) {
 			Iroha.LOGGER.error("Failed to generate color palette at {}", payload.origin(), e);
 		}
@@ -71,12 +71,12 @@ public final class ColorPaletteNetworking {
 				int count = PaletteGenerationService.placeRealBlocks(level, palette);
 				PaletteGenerationService.despawn(level, palette);
 				broadcastHighlights(level);
-				player.sendOverlayMessage(Component.translatable("iroha.palette_block.set_blocks.success", count));
+				player.displayClientMessage(Component.translatable("iroha.palette_block.set_blocks.success", count), true);
 			}
 			case DELETE -> {
 				PaletteGenerationService.despawn(level, palette);
 				broadcastHighlights(level);
-				player.sendOverlayMessage(Component.translatable("iroha.palette_block.delete.success"));
+				player.displayClientMessage(Component.translatable("iroha.palette_block.delete.success"), true);
 			}
 		}
 	}
@@ -87,7 +87,7 @@ public final class ColorPaletteNetworking {
 	 */
 	private static @Nullable PaletteBlockEntity paletteBlock(final ServerPlayer player, final BlockPos pos) {
 		ServerLevel level = player.level();
-		if (!player.canUseGameMasterBlocks() || !level.isLoaded(pos) || !player.isWithinBlockInteractionRange(pos, 4.0)) {
+		if (!player.canUseGameMasterBlocks() || !level.isLoaded(pos) || !player.canInteractWithBlock(pos, 4.0)) {
 			return null;
 		}
 

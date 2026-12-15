@@ -7,7 +7,7 @@ import com.ookasamoti.iroha.colorpalette.palette.PaletteSettings;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaBlocks;
 import java.util.function.IntConsumer;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -138,13 +138,13 @@ public class PaletteBlockScreen extends Screen {
 		IrohaPayloads.sendToServer(new PaletteBlockUpdatePayload(
 			this.blockEntity.getBlockPos(), this.settings(), this.filter(), action
 		));
-		this.minecraft.gui.setScreen(null);
+		this.minecraft.setScreen(null);
 	}
 
 	private void onGenerate() {
 		// テクスチャ解析はクライアントで行い、結果を設定と一緒に生成リクエストとして送る。設定の保存もサーバーがそこで行う。
 		ClientPaletteGenerator.generate(this.blockEntity.getBlockPos(), this.filter(), this.settings());
-		this.minecraft.gui.setScreen(null);
+		this.minecraft.setScreen(null);
 	}
 
 	@Override
@@ -173,10 +173,10 @@ public class PaletteBlockScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(this.font, this.title, this.width / 2, 10, -1);
-		graphics.centeredText(this.font, this.blockEntity.hasPalette() ? STATUS_GENERATED : STATUS_NONE, this.width / 2, 26, LABEL_COLOR);
+	public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float a) {
+		super.render(graphics, mouseX, mouseY, a);
+		graphics.drawCenteredString(this.font, this.title, this.width / 2, 10, -1);
+		graphics.drawCenteredString(this.font, this.blockEntity.hasPalette() ? STATUS_GENERATED : STATUS_NONE, this.width / 2, 26, LABEL_COLOR);
 	}
 
 	/**
