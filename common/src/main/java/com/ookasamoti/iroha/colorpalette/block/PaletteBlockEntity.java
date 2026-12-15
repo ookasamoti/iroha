@@ -15,8 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * Palette Blockの設定と、このブロックを原点とするパレットが生成済みかどうかを保持する。
@@ -85,8 +83,8 @@ public class PaletteBlockEntity extends BlockEntity {
 	}
 
 	@Override
-	protected void saveAdditional(final ValueOutput output) {
-		super.saveAdditional(output);
+	protected void saveAdditional(final CompoundTag output, final HolderLookup.Provider registries) {
+		super.saveAdditional(output, registries);
 		output.putInt("saturation_scale", this.settings.saturationScale());
 		output.putInt("lightness_scale", this.settings.lightnessScale());
 		output.putBoolean("align", this.settings.align());
@@ -97,8 +95,8 @@ public class PaletteBlockEntity extends BlockEntity {
 	}
 
 	@Override
-	protected void loadAdditional(final ValueInput input) {
-		super.loadAdditional(input);
+	protected void loadAdditional(final CompoundTag input, final HolderLookup.Provider registries) {
+		super.loadAdditional(input, registries);
 		this.settings = new PaletteSettings(
 			input.getIntOr("saturation_scale", PaletteSettings.DEFAULT_SATURATION_SCALE),
 			input.getIntOr("lightness_scale", PaletteSettings.DEFAULT_LIGHTNESS_SCALE),

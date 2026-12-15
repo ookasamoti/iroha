@@ -39,7 +39,7 @@ public final class ColorPaletteSavedData extends SavedData {
 	).apply(instance, ColorPaletteSavedData::new));
 
 	public static final SavedDataType<ColorPaletteSavedData> TYPE = new SavedDataType<>(
-			Iroha.id("color_palettes"), ColorPaletteSavedData::new, CODEC, DataFixTypes.LEVEL
+			Iroha.MOD_ID + "_color_palettes", ColorPaletteSavedData::new, CODEC, DataFixTypes.LEVEL
 	);
 
 	private final List<PaletteInstance> palettes;

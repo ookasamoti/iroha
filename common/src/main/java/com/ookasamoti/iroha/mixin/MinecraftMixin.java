@@ -16,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Replaces vanilla use/pick handling while the Block Brush or Block Box is in the main hand, so that right click goes
  * to the tool instead of placing blocks or opening containers and pick block edits the palette. Attack is only taken
  * over for the Block Brush, whose left click restores instead of breaking; the Block Box breaks blocks as usual.
- * The Block Painter takes over use, attack and pick block alike (see BlockPainterClient).
+ * The Block Painter takes over use, attack and pick block alike (see BlockPainterClient), on the same sides as the
+ * Block Brush: right click paints, left click undoes.
  */
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
@@ -60,13 +61,12 @@ public abstract class MinecraftMixin {
 
 			ci.cancel();
 		} else if (BlockPainterClient.isHoldingPainter(this.player)) {
-			// The painter traces its path while held, and never breaks the block
-			BlockPainterClient.continueAttack((Minecraft) (Object) this, down);
+			// Left click only undoes, once per click, and never breaks the block
 			ci.cancel();
 		}
 	}
 
-	@Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "pickBlock", at = @At("HEAD"), cancellable = true)
 	private void iroha$pickIntoPalette(CallbackInfo ci) {
 		if (BlockBrushClient.isHoldingTool(this.player)) {
 			BlockBrushClient.pick((Minecraft) (Object) this);
