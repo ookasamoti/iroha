@@ -3,6 +3,7 @@ package com.ookasamoti.iroha.blockpainter.client;
 import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import java.util.List;
+import java.util.function.IntPredicate;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
@@ -12,8 +13,8 @@ import org.joml.Matrix3x2fStack;
  * What the Block Painter shows over its icon in a slot:
  * <ul>
  *   <li>on the left, the selected row's block at half size, with the rows above and below it smaller (Clustered:
- *   the base, with the cluster below)</li>
- *   <li>in Gradient, the side the gradient does not run to darkened, so the icon reads as the gradient's start</li>
+ *   the first base, with the first cluster below)</li>
+ *   <li>in Gradient, the side the gradient runs to first on top, the other darkened</li>
  *   <li>the radius where the stack count would be</li>
  * </ul>
  */
@@ -36,9 +37,10 @@ public final class PainterIcon {
 			above = settings.neighbourSlot(items, -1);
 			below = settings.neighbourSlot(items, 1);
 		} else {
-			selected = pattern.firstSlot();
+			PainterSettings.Options options = settings.options();
+			selected = firstRow(items, row -> pattern != PainterPattern.CLUSTERED || options.isBase(row), -1);
 			above = -1;
-			below = pattern.firstSlot() + 1;
+			below = firstRow(items, row -> pattern != PainterPattern.CLUSTERED || options.isCluster(row), pattern == PainterPattern.CLUSTERED ? -1 : selected);
 		}
 
 		boolean gradient = pattern == PainterPattern.GRADIENT;
@@ -48,6 +50,19 @@ public final class PainterIcon {
 
 		String radius = Integer.toString(settings.options().radius());
 		graphics.text(font, radius, x + 19 - 2 - font.width(radius), y + 6 + 3, -1, true);
+	}
+
+	/**
+	 * The first filled row after {@code after} that {@code uses}, or -1.
+	 */
+	private static int firstRow(final List<ItemStack> items, final IntPredicate uses, final int after) {
+		for (int row = after + 1; row < PainterSettings.ROWS; row++) {
+			if (!items.get(row).isEmpty() && uses.test(row)) {
+				return row;
+			}
+		}
+
+		return -1;
 	}
 
 	private static void drawBlock(

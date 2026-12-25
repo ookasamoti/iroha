@@ -6,6 +6,7 @@ import com.ookasamoti.iroha.mixin.BlockDisplayAccessor;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.Display;
 import net.minecraft.network.chat.Component;
@@ -53,12 +55,12 @@ public final class BlockPainter {
 
 	/**
 	 * Paints everything within the painter's radius of {@code path}, by its pattern: a single click is a path of one
-	 * block, a sphere; dragging with left click held traces a longer one, a tube along it. Gradient measures each
+	 * block, a sphere; dragging with right click held traces a longer one, a tube along it. Gradient measures each
 	 * block's distance to the path, so its bands follow it. Each block keeps its shape the way the Block Brush
 	 * paints it (stone stairs painted with oak planks become oak stairs); blocks that cannot be painted that way, air
 	 * and blocks of another shape among them, stay as they are. The whole path is one paint for undo.
 	 */
-	public static void paint(final ServerPlayer player, final List<BlockPos> path) {
+	public static void paint(final ServerPlayer player, final List<BlockPos> path, final List<Integer> colors) {
 		ItemStack painter = heldPainter(player);
 		ServerLevel level = player.level();
 		List<BlockPos> reachable = path.stream()
@@ -69,7 +71,7 @@ public final class BlockPainter {
 			return;
 		}
 
-		List<Change> changes = paintArea(level, player, reachable, PainterSettings.of(painter));
+		List<Change> changes = paintArea(level, player, reachable, PainterSettings.of(painter), colors);
 		if (changes.isEmpty()) {
 			return;
 		}
@@ -82,8 +84,12 @@ public final class BlockPainter {
 	/**
 	 * Paints everything within the radius of {@code path} and returns what changed. {@code player} only limits it
 	 * to the blocks the player may edit (spawn protection and the like).
+	 *
+	 * @param colors each row's average color, as the client sent it (see {@link PainterPatterns#assign})
 	 */
-	static List<Change> paintArea(final ServerLevel level, final ServerPlayer player, final List<BlockPos> path, final PainterSettings settings) {
+	static List<Change> paintArea(
+		final ServerLevel level, final ServerPlayer player, final List<BlockPos> path, final PainterSettings settings, final List<Integer> colors
+	) {
 		Targets targets = Targets.of(settings);
 		Map<BlockPos, Double> distances = new HashMap<>();
 		// Each target's state, read once: the pattern and the painting below both need it
@@ -99,10 +105,17 @@ public final class BlockPainter {
 			}
 		});
 
+		Set<BlockPos> hidden = new HashSet<>();
+		for (BlockPos pos : distances.keySet()) {
+			if (isCovered(level, pos, states)) {
+				hidden.add(pos);
+			}
+		}
+
 		List<Change> changes = new ArrayList<>();
 		// Most targets share a few states and the pattern a few blocks, so each pair is worked out once
 		Map<BlockState, Map<Block, Optional<BlockState>>> replacements = new HashMap<>();
-		PainterPatterns.assign(settings, distances, pos -> states.get(pos).getBlock(), level.getRandom()).forEach((pos, block) -> {
+		PainterPatterns.assign(settings, distances, pos -> states.get(pos).getBlock(), hidden, colors, level.getRandom()).forEach((pos, block) -> {
 			BlockState old = states.get(pos);
 			BlockState replacement = replacements.computeIfAbsent(old, key -> new HashMap<>())
 				.computeIfAbsent(block, key -> Optional.ofNullable(BlockBrushPainter.createReplacement(old, key, false)))
@@ -117,6 +130,26 @@ public final class BlockPainter {
 			}
 		});
 		return changes;
+	}
+
+	/**
+	 * Whether {@code pos} cannot be seen: every side of it is against a full block that hides it (an unloaded one
+	 * counts as such). {@code states} holds the targets' states, read already.
+	 */
+	private static boolean isCovered(final ServerLevel level, final BlockPos pos, final Map<BlockPos, BlockState> states) {
+		for (Direction direction : Direction.values()) {
+			BlockPos next = pos.relative(direction);
+			if (!level.isLoaded(next)) {
+				continue;
+			}
+
+			BlockState state = states.containsKey(next) ? states.get(next) : level.getBlockState(next);
+			if (!state.canOcclude() || !state.isCollisionShapeFullBlock(level, next)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -181,7 +214,7 @@ public final class BlockPainter {
 	}
 
 	/**
-	 * Pick block: registers the looked at block in the first empty row of the current pattern, top to bottom. Like
+	 * Pick block: registers the looked at block in the first empty row, top to bottom. Like
 	 * the Block Brush it goes by material, so picking oak stairs registers oak planks.
 	 */
 	public static void pick(final ServerPlayer player, final BlockPos pos) {
@@ -207,10 +240,9 @@ public final class BlockPainter {
 		}
 
 		PainterSettings settings = PainterSettings.of(painter);
-		PainterPattern pattern = settings.options().pattern();
 		NonNullList<ItemStack> items = settings.items();
 		int empty = -1;
-		for (int slot = pattern.firstSlot(); slot < pattern.firstSlot() + pattern.rows(); slot++) {
+		for (int slot = 0; slot < PainterSettings.ROWS; slot++) {
 			if (ItemStack.isSameItem(items.get(slot), entry)) {
 				player.sendOverlayMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()));
 				return;
@@ -276,16 +308,15 @@ public final class BlockPainter {
 
 	/**
 	 * Which blocks may be painted over. Blocks are compared by material too, so listing oak planks also covers oak
-	 * stairs. A whitelist always takes the pattern's own blocks too, so painting again over a painted area works:
+	 * stairs. A whitelist always takes the blocks of the rows too, so painting again over a painted area works:
 	 * with the list empty only those are painted over. A blacklist that is empty lets every block be.
 	 */
 	private record Targets(Set<Block> listed, Set<Block> patternBlocks, boolean whitelist) {
 		static Targets of(final PainterSettings settings) {
 			List<ItemStack> items = settings.items();
-			PainterPattern pattern = settings.options().pattern();
 			Set<Block> listed = items.subList(PainterSettings.TARGET_SLOT, PainterSettings.SLOTS).stream()
 				.map(PainterSettings::blockOf).filter(java.util.Objects::nonNull).map(BlockBrushPainter::findBase).collect(Collectors.toSet());
-			Set<Block> patternBlocks = items.subList(pattern.firstSlot(), pattern.firstSlot() + pattern.rows()).stream()
+			Set<Block> patternBlocks = items.subList(0, PainterSettings.ROWS).stream()
 				.map(PainterSettings::blockOf).filter(java.util.Objects::nonNull).map(BlockBrushPainter::findBase).collect(Collectors.toSet());
 			return new Targets(listed, patternBlocks, settings.options().whitelist());
 		}
