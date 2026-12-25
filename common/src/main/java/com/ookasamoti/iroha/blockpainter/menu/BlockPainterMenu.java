@@ -1,6 +1,5 @@
 package com.ookasamoti.iroha.blockpainter.menu;
 
-import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import com.ookasamoti.iroha.menu.GhostEntryMenu;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
@@ -13,22 +12,22 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Edits a Block Painter's blocks: the rows of each pattern, of which only the current pattern's are shown, and the
- * target list. Like the Block Brush's palette they are ghost slots (see {@link GhostEntryMenu}): entries move
+ * Edits a Block Painter's blocks: the rows, which every pattern uses, and the target list. Like the Block Brush's palette they are ghost slots (see {@link GhostEntryMenu}): entries move
  * between them like items, a block from the inventory is copied in, hotkey + click selects a row and the drop key
  * clears a slot. The widgets of the menu (radius, pattern,
  * weights, ...) are not slots; the screen sends them on its own (see BlockPainterScreen).
  */
 public class BlockPainterMenu extends GhostEntryMenu {
 	/**
-	 * Where the rows start, and how far apart they are, in the screen's coordinates.
+	 * Where the rows start, and how far apart they are, in the screen's coordinates: the right column. The target
+	 * list and the inventory are in the left one.
 	 */
-	public static final int ROW_X = 1;
-	public static final int ROW_Y = 73;
-	public static final int ROW_HEIGHT = 20;
-	public static final int TARGET_X = 119;
+	public static final int ROW_X = 175;
+	public static final int ROW_Y = 23;
+	public static final int ROW_HEIGHT = 19;
+	public static final int TARGET_X = 1;
 	public static final int TARGET_Y = 97;
-	public static final int INVENTORY_X = 119;
+	public static final int INVENTORY_X = 1;
 	public static final int INVENTORY_Y = 131;
 
 	private final Container blocks;
@@ -53,10 +52,8 @@ public class BlockPainterMenu extends GhostEntryMenu {
 		this.player = inventory.player;
 		this.painter = painter;
 
-		for (PainterPattern pattern : PainterPattern.values()) {
-			for (int row = 0; row < pattern.rows(); row++) {
-				this.addSlot(new RowSlot(blocks, pattern.firstSlot() + row, ROW_X, ROW_Y + row * ROW_HEIGHT, pattern));
-			}
+		for (int row = 0; row < PainterSettings.ROWS; row++) {
+			this.addSlot(new GhostEntryMenu.GhostSlot(blocks, row, ROW_X, ROW_Y + row * ROW_HEIGHT));
 		}
 
 		for (int target = 0; target < PainterSettings.TARGETS; target++) {
@@ -68,7 +65,7 @@ public class BlockPainterMenu extends GhostEntryMenu {
 
 	/**
 	 * The settings of the painter in the player's hand. On the client the screen applies its changes there right
-	 * away, so switching the pattern shows the new rows without waiting for the server.
+	 * away, so switching the pattern shows its selection without waiting for the server.
 	 */
 	public PainterSettings settings() {
 		return PainterSettings.of(this.player.getMainHandItem());
@@ -90,7 +87,7 @@ public class BlockPainterMenu extends GhostEntryMenu {
 	}
 
 	/**
-	 * Shift click in the inventory: copies the block into the first empty row of the current pattern.
+	 * Shift click in the inventory: copies the block into the first empty row.
 	 */
 	@Override
 	protected void quickAdd(final ItemStack stack) {
@@ -98,8 +95,7 @@ public class BlockPainterMenu extends GhostEntryMenu {
 			return;
 		}
 
-		PainterPattern pattern = this.settings().options().pattern();
-		for (int slot = pattern.firstSlot(); slot < pattern.firstSlot() + pattern.rows(); slot++) {
+		for (int slot = 0; slot < PainterSettings.ROWS; slot++) {
 			if (this.blocks.getItem(slot).isEmpty()) {
 				this.blocks.setItem(slot, new ItemStack(stack.getItem()));
 				return;
@@ -119,23 +115,6 @@ public class BlockPainterMenu extends GhostEntryMenu {
 	@Override
 	public boolean stillValid(final Player player) {
 		return this.painter == null || player.getMainHandItem() == this.painter;
-	}
-
-	/**
-	 * A pattern row, shown only while its pattern is the current one.
-	 */
-	private class RowSlot extends GhostEntryMenu.GhostSlot {
-		private final PainterPattern pattern;
-
-		RowSlot(final Container container, final int slot, final int x, final int y, final PainterPattern pattern) {
-			super(container, slot, x, y);
-			this.pattern = pattern;
-		}
-
-		@Override
-		public boolean isActive() {
-			return BlockPainterMenu.this.settings().options().pattern() == this.pattern;
-		}
 	}
 
 	/**

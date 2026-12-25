@@ -42,7 +42,7 @@ public final class IrohaPayloads {
 		new Serverbound<>(BrushPalettePayloads.PickDisplay.TYPE, BrushPalettePayloads.PickDisplay.STREAM_CODEC, (player, payload) ->
 			BlockBrushPainter.pickDisplay(player, payload.entityId())),
 		new Serverbound<>(PainterPayloads.Paint.TYPE, PainterPayloads.Paint.STREAM_CODEC, (player, payload) ->
-			BlockPainter.paint(player, payload.path())),
+			BlockPainter.paint(player, payload.path(), payload.colors())),
 		new Serverbound<>(PainterPayloads.Pick.TYPE, PainterPayloads.Pick.STREAM_CODEC, (player, payload) ->
 			BlockPainter.pick(player, payload.pos())),
 		new Serverbound<>(PainterPayloads.PickDisplay.TYPE, PainterPayloads.PickDisplay.STREAM_CODEC, (player, payload) ->
