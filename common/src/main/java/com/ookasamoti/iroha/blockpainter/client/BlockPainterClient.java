@@ -12,7 +12,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import java.util.ArrayList;
 import java.util.List;
+import com.ookasamoti.iroha.colorpalette.client.texture.TextureColorAnalyzer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.phys.BlockHitResult;
@@ -64,7 +67,7 @@ public final class BlockPainterClient {
 			List<BlockPos> finished = path;
 			path = null;
 			if (!finished.isEmpty() && minecraft.player != null) {
-				IrohaPayloads.sendToServer(new PainterPayloads.Paint(finished));
+				IrohaPayloads.sendToServer(new PainterPayloads.Paint(finished, rowColors(minecraft.player)));
 				swing(minecraft.player);
 			}
 		}
@@ -145,6 +148,23 @@ public final class BlockPainterClient {
 		}
 
 		return false;
+	}
+
+	/**
+	 * The average color of each row's block, from its textures as the color palette works it out; 0 for an empty
+	 * row.
+	 */
+	private static List<Integer> rowColors(final LocalPlayer player) {
+		List<ItemStack> items = PainterSettings.of(player.getMainHandItem()).items();
+		TextureColorAnalyzer.ColorCache cache = new TextureColorAnalyzer.ColorCache();
+		List<Integer> colors = new ArrayList<>(PainterSettings.ROWS);
+		for (int row = 0; row < PainterSettings.ROWS; row++) {
+			Block block = PainterSettings.blockOf(items.get(row));
+			List<TextureColorAnalyzer.TextureEntry> textures = block == null ? List.of() : TextureColorAnalyzer.analyze(block.defaultBlockState(), cache).textures();
+			colors.add(textures.isEmpty() ? 0 : textures.get(0).overallAverageArgb());
+		}
+
+		return colors;
 	}
 
 	private static void swing(final LocalPlayer player) {
