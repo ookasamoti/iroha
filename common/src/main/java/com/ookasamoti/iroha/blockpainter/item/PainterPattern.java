@@ -19,6 +19,11 @@ public enum PainterPattern implements StringRepresentable {
 	 */
 	GRADIENT(0, "gradient", true),
 	/**
+	 * The shape of the selected row's blocks and those before it already in the area grown, layer by layer, with the
+	 * rows after it in turn, each layer as thick as its weight; see {@link PainterGrow}.
+	 */
+	GROW(3, "grow", true),
+	/**
 	 * Each block drawn at random by weight.
 	 */
 	RANDOM(1, "random", true),
@@ -56,7 +61,15 @@ public enum PainterPattern implements StringRepresentable {
 	 * Whether a row is selected (and hotkey + wheel moves the selection): where Gradient starts.
 	 */
 	public boolean hasSelection() {
-		return this == GRADIENT || this == RANDOM;
+		return this == GRADIENT || this == GROW || this == RANDOM;
+	}
+
+	/**
+	 * Whether the selection also has a way to run, the way it was last moved: the rows after it on that side are
+	 * painted, those on the other side not.
+	 */
+	public boolean hasDirection() {
+		return this == GRADIENT || this == GROW;
 	}
 
 	public PainterPattern next() {

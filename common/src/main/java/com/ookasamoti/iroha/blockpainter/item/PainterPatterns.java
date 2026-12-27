@@ -24,20 +24,23 @@ public final class PainterPatterns {
 	/**
 	 * Returns the block for each target; positions left out stay as they are.
 	 *
+	 * @param path the blocks the player clicked or traced
 	 * @param distances each target with its distance to the painted path (the clicked block for a single click)
 	 * @param current the block now at a target
+	 * @param others the other blocks of the area, which are not targets and stay as they are
 	 * @param hidden the targets no one can see, covered on every side: a Gradient is worked out on the others, the
 	 * surface, and carried in from it (see {@link PainterGradient#gradientRows})
 	 * @param colors each row's average color, 0 where it is unknown; automatic Gradient weights go by them
 	 */
 	public static Map<BlockPos, Block> assign(
-		final PainterSettings settings, final Map<BlockPos, Double> distances, final Function<BlockPos, Block> current,
-		final Set<BlockPos> hidden, final List<Integer> colors, final RandomSource random
+		final PainterSettings settings, final List<BlockPos> path, final Map<BlockPos, Double> distances, final Function<BlockPos, Block> current,
+		final Map<BlockPos, Block> others, final Set<BlockPos> hidden, final List<Integer> colors, final RandomSource random
 	) {
 		// A fixed order, so the same random seed would give the same result
 		List<BlockPos> targets = distances.keySet().stream().sorted().toList();
 		return switch (settings.options().pattern()) {
 			case GRADIENT -> PainterGradient.gradient(settings, distances, targets, current, hidden, colors, random);
+			case GROW -> PainterGrow.grow(settings, new HashSet<>(path), distances, targets, current, others, hidden, colors, random);
 			case RANDOM -> random(settings, targets, random);
 			case CLUSTERED -> clustered(settings, targets, random);
 		};
