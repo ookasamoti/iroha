@@ -35,6 +35,7 @@
   "iroha.block_painter.already_registered": "%sは登録済みです",
   "iroha.block_painter.pattern": "パターン",
   "iroha.block_painter.pattern.gradient": "グラデーション",
+  "iroha.block_painter.pattern.grow": "グロウ",
   "iroha.block_painter.pattern.random": "ランダム",
   "iroha.block_painter.pattern.clustered": "クラスター",
   "iroha.block_painter.block": "ブロック",

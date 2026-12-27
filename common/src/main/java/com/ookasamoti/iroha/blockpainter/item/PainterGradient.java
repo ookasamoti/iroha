@@ -103,7 +103,7 @@ final class PainterGradient {
 		}
 
 		gradientRows(
-			bandWidths(options, slots, colors), startRow(settings, slots), settings.gradientUp(), options.radius() + 0.5,
+			bandWidths(options, PainterPattern.GRADIENT, slots, colors), startRow(settings, slots), settings.gradientUp(), options.radius() + 0.5,
 			options.distortion() / 100.0, distances, targets, existing, hidden, random
 		).forEach((pos, row) -> result.put(pos, blocks.get(row)));
 		return result;
@@ -814,7 +814,7 @@ final class PainterGradient {
 	/**
 	 * Smooth noise from -1 to 1 about, its bends {@code length} blocks across.
 	 */
-	private static double wave(final PainterNoise noise, final BlockPos pos, final double length) {
+	static double wave(final PainterNoise noise, final BlockPos pos, final double length) {
 		return noise.get(pos.getX() / length, pos.getY() / length, pos.getZ() / length);
 	}
 
@@ -926,7 +926,7 @@ final class PainterGradient {
 	 * The row {@code block} belongs to, or -1 when it is none of the rows. Blocks go by material, so the stairs a row
 	 * painted still count as that row.
 	 */
-	private static int rowOf(final List<Block> blocks, final Block block) {
+	static int rowOf(final List<Block> blocks, final Block block) {
 		Block material = BlockBrushPainter.findBase(block);
 		for (int row = 0; row < blocks.size(); row++) {
 			Block candidate = blocks.get(row);
@@ -942,7 +942,7 @@ final class PainterGradient {
 	 * Where among the filled rows ({@code slots}) the gradient starts: the selected row, or the nearest filled one
 	 * past it in the gradient's direction when it is empty.
 	 */
-	private static int startRow(final PainterSettings settings, final List<Integer> slots) {
+	static int startRow(final PainterSettings settings, final List<Integer> slots) {
 		int selected = settings.selectedSlot();
 		if (settings.gradientUp()) {
 			for (int row = slots.size() - 1; row >= 0; row--) {
@@ -980,11 +980,11 @@ final class PainterGradient {
 	 * are squeezed: the first and the last stay patches and bands of their own (see {@link #THIN_END_WIDTH}), with
 	 * the rest packed tight between them, as where Blend joins up stops a few blocks apart.
 	 */
-	private static double[] bandWidths(final PainterSettings.Options options, final List<Integer> slots, final List<Integer> colors) {
+	static double[] bandWidths(final PainterSettings.Options options, final PainterPattern pattern, final List<Integer> slots, final List<Integer> colors) {
 		double[] auto = autoPercents(slots, colors);
 		double[] widths = new double[slots.size()];
 		for (int row = 0; row < widths.length; row++) {
-			int percent = options.weight(PainterPattern.GRADIENT, slots.get(row));
+			int percent = options.weight(pattern, slots.get(row));
 			boolean thinEnd = THIN_ENDS && (row == 0 || row == widths.length - 1) && options.bandWidth() < 1.0;
 			double width = thinEnd ? THIN_END_WIDTH : options.bandWidth();
 			double autoPercent = thinEnd ? Math.max(auto[row], 100.0) : auto[row];
