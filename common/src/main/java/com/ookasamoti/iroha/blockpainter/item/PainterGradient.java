@@ -226,7 +226,7 @@ final class PainterGradient {
 			// fit in between
 			patchEdges = new HashMap<>();
 			for (BlockPos pos : targets) {
-				double edge = patch - PATCH_WAVE * wave(waves, pos, WAVE_LENGTH);
+				double edge = patch - Math.min(PATCH_WAVE, PATCH_SWAY * patch) * wave(waves, pos, WAVE_LENGTH);
 				double distance = distances.get(pos);
 				if (!hasRoom(nearStops.get(pos), pieceRows, spacing, startRow)) {
 					// Measured from the patch where it is, not straight from the path
@@ -279,7 +279,9 @@ final class PainterGradient {
 			double phase;
 			if (near == null) {
 				double edge = patchEdges == null ? patch : Math.max(patchEdges.get(pos), 0.0);
-				phase = rings(tape, startSegment, Math.max(0.0, distances.get(pos) - edge));
+				// Measured from the patch's edge as from its outermost blocks, half a block in, as the rings around a
+				// seed are: the next row starts right outside it
+				phase = rings(tape, startSegment, Math.max(0.0, distances.get(pos) - edge) + 0.5);
 			} else if (near.second() < 0 || near.first() >= realPieces || near.first() == 0 && near.second() >= realPieces) {
 				// Out from the nearest piece in rings, where it is the only row around, or a seed, or the path with a
 				// seed beyond: those are patches of their own, the rings of two meeting halfway (see smoothPlaces).
@@ -321,6 +323,12 @@ final class PainterGradient {
 			shapeTurns(targets, places, rows, ideals, widths, pathCounts ? startRow : -1, distances, reach);
 		}
 
+		// The seeds' blocks are tidied too, kept within a row of their own: they are no stops, only starts
+		pieceOf.forEach((pos, piece) -> {
+			if (piece >= realPieces) {
+				ideals.put(pos, pieceRows.get(piece));
+			}
+		});
 		PainterTidy.tidy(targets, rows, ideals, spacing, random);
 		return rows;
 	}
@@ -567,17 +575,48 @@ final class PainterGradient {
 	private static final double PATCH_WAVE = 3.5;
 
 	/**
+	 * How far the edge of the path's patch sways at the most against its radius, so that around a click it stays
+	 * about as big as a seed's.
+	 */
+	private static final double PATCH_SWAY = 0.5;
+
+	/**
 	 * Seed of the seeds' places, the same everywhere and every time, as the flowers of a Flower Forest: a paint next
 	 * to an earlier one has its seeds in the same places, so the two still fit.
 	 */
 	private static final long SEED_SALT = 0x1B0A_D157L;
 
 	/**
+	 * How likely a seed is of each row, by how far in it is from the end of the list it is near: the end row itself,
+	 * the next in, the one after; further in, a third as likely each row on. Shares, not chances: those that fit the
+	 * list are scaled to add up.
+	 */
+	private static final double[] SEED_ROW_SHARES = {70.0, 15.0, 5.0};
+
+	/**
+	 * How likely a seed is a line rather than a patch: a winding line of the seed's row, as thick as its band, which
+	 * the bands around it follow, so that they run as winding lines too rather than only in rings. Seldom of the end
+	 * rows, more often the further in, the most in the middle of the list.
+	 */
+	private static final double LINE_AT_END = 0.1;
+	private static final double LINE_IN_MIDDLE = 0.8;
+
+	/**
+	 * How long a line seed is, against how far apart the seeds are; how much it bends at each block, and over how
+	 * many blocks its bends run.
+	 */
+	private static final double LINE_LENGTH = 2.5;
+	private static final double LINE_BEND = 0.5;
+	private static final double LINE_BEND_LENGTH = 7.0;
+
+	/**
 	 * With distortion, scatters seeds over the area: patches of the first or the last row, which join the stops as
 	 * pieces of their own, so the gradient runs between them, the path and the stops just as it runs between stops,
 	 * in rings around each, as around the path. They are the further apart the lower the distortion, keep clear of
 	 * the path and the stops, and sit where a hash of the block's place picks, so they do not move from one paint to
-	 * the next. Each is of the end row further from the row nearest it, so that first and last rows take turns.
+	 * the next. Each is near the end of the list further from the row nearest it, so that the ends take turns: mostly
+	 * of the end row itself, at times of a row further in (see {@link #SEED_ROW_SHARES}). Some are winding lines
+	 * rather than patches, the more the further in (see {@link #LINE_AT_END}).
 	 */
 	private static void scatterSeeds(
 		final PainterTape tape, final double[] widths, final double distortion, final Map<BlockPos, Double> distances,
@@ -611,6 +650,11 @@ final class PainterGradient {
 		List<BlockPos> seeds = new ArrayList<>();
 		List<Integer> seedRows = new ArrayList<>();
 		int last = widths.length - 1;
+		PainterNoise[] bends = new PainterNoise[3];
+		for (int axis = 0; axis < 3; axis++) {
+			bends[axis] = new PainterNoise(RandomSource.create(SEED_SALT + axis));
+		}
+
 		for (BlockPos candidate : candidates) {
 			boolean free = true;
 			// The row nearest around, of the path, the stops or the seeds so far: the seed takes the end row further from it
@@ -633,19 +677,131 @@ final class PainterGradient {
 				continue;
 			}
 
-			int row = nearestRow * 2 < last ? last : nearestRow * 2 > last ? 0 : (seedHash(candidate) & 1L << 20) == 0 ? 0 : last;
-			seeds.add(candidate);
-			seedRows.add(row);
-			double radius = patchRadius(SEED_RADIUS * widths[row]);
+			int end = nearestRow * 2 < last ? last : nearestRow * 2 > last ? 0 : (seedHash(candidate) & 1L << 20) == 0 ? 0 : last;
+			int in = seedDepth(last, unit(candidate, 1));
+			int row = end == 0 ? in : last - in;
 			int piece = pieceRows.size();
 			pieceRows.add(row);
+			double lineChance = last / 2 == 0 ? LINE_AT_END : Mth.lerp((double) in / (last / 2), LINE_AT_END, LINE_IN_MIDDLE);
+			List<BlockPos> spine = unit(candidate, 2) < lineChance
+				? seedLine(candidate, spacing * LINE_LENGTH, clearance / 2.0, spacing / 3.0, seeds, clear, distances, pieceOf, bends)
+				: List.of(candidate);
+			// A patch as thick as a band all round; a line as thick as one across
+			double radius = spine.size() > 1 ? Math.max(0.5, Math.round(widths[row]) / 2.0) : patchRadius(SEED_RADIUS * widths[row]);
 			int reach = (int) Math.ceil(radius);
-			for (BlockPos block : BlockPos.betweenClosed(candidate.offset(-reach, -reach, -reach), candidate.offset(reach, reach, reach))) {
-				if (distances.containsKey(block) && !pieceOf.containsKey(block) && block.distSqr(candidate) <= radius * radius + 0.01) {
-					pieceOf.put(block.immutable(), piece);
+			for (BlockPos point : spine) {
+				seeds.add(point);
+				seedRows.add(row);
+				for (BlockPos block : BlockPos.betweenClosed(point.offset(-reach, -reach, -reach), point.offset(reach, reach, reach))) {
+					if (distances.containsKey(block) && !pieceOf.containsKey(block) && block.distSqr(point) <= radius * radius + 0.01) {
+						pieceOf.put(block.immutable(), piece);
+					}
 				}
 			}
 		}
+	}
+
+	/**
+	 * How far in from the end of the list a seed's row is, from {@code pick} between 0 and 1 (see
+	 * {@link #SEED_ROW_SHARES}): at most halfway in.
+	 */
+	private static int seedDepth(final int last, final double pick) {
+		int deepest = last / 2;
+		double[] shares = new double[deepest + 1];
+		double total = 0.0;
+		for (int in = 0; in <= deepest; in++) {
+			int known = SEED_ROW_SHARES.length - 1;
+			shares[in] = in <= known ? SEED_ROW_SHARES[in] : SEED_ROW_SHARES[known] * Math.pow(1.0 / 3.0, in - known);
+			total += shares[in];
+		}
+
+		double left = pick * total;
+		for (int in = 0; in < deepest; in++) {
+			left -= shares[in];
+			if (left < 0.0) {
+				return in;
+			}
+		}
+
+		return deepest;
+	}
+
+	/**
+	 * A number from 0 to 1 that a hash of {@code pos} picks, a different one for each {@code salt}.
+	 */
+	private static double unit(final BlockPos pos, final int salt) {
+		return (seedHash(pos.offset(salt * 7919, salt * 104_729, salt * 1_299_709)) >>> 11) * 0x1.0p-53;
+	}
+
+	/**
+	 * A line seed: from {@code start} one block at a time through the area, its way bending as smooth noise turns
+	 * it, for {@code length} blocks, or until it comes within {@code clearance} of the path or the stops, within
+	 * {@code apart} of another seed, or to the edge of the area. Its blocks, in order.
+	 */
+	private static List<BlockPos> seedLine(
+		final BlockPos start, final double length, final double clearance, final double apart, final List<BlockPos> seeds,
+		final Map<BlockPos, Double> clear, final Map<BlockPos, Double> distances, final Map<BlockPos, Integer> pieceOf,
+		final PainterNoise[] bends
+	) {
+		double angle = unit(start, 3) * Math.PI * 2.0;
+		double tilt = unit(start, 4) * 2.0 - 1.0;
+		double[] way = normalize(new double[] {Math.cos(angle), tilt, Math.sin(angle)});
+		List<BlockPos> line = new ArrayList<>(List.of(start));
+		BlockPos at = start;
+		for (int step = 1; step < length; step++) {
+			for (int axis = 0; axis < 3; axis++) {
+				way[axis] += LINE_BEND * wave(bends[axis], at, LINE_BEND_LENGTH);
+			}
+
+			way = normalize(way);
+			// The next block of the area the way points to the most, ahead
+			BlockPos next = null;
+			double best = 0.3;
+			for (BlockPos near : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
+				int dx = near.getX() - at.getX();
+				int dy = near.getY() - at.getY();
+				int dz = near.getZ() - at.getZ();
+				if (dx == 0 && dy == 0 && dz == 0 || !distances.containsKey(near) || pieceOf.containsKey(near) || line.contains(near)) {
+					continue;
+				}
+
+				double along = (dx * way[0] + dy * way[1] + dz * way[2]) / Math.sqrt(dx * dx + dy * dy + dz * dz);
+				if (along > best) {
+					best = along;
+					next = near.immutable();
+				}
+			}
+
+			if (next == null || clear.getOrDefault(next, 0.0) < clearance) {
+				break;
+			}
+
+			for (BlockPos seed : seeds) {
+				if (seed.distSqr(next) < apart * apart) {
+					return line;
+				}
+			}
+
+			// Keeps along the surface: the step it took is the way on
+			way = normalize(new double[] {next.getX() - at.getX(), next.getY() - at.getY(), next.getZ() - at.getZ()});
+			for (int axis = 0; axis < 3; axis++) {
+				way[axis] = 0.5 * way[axis];
+			}
+
+			line.add(next);
+			at = next;
+		}
+
+		return line;
+	}
+
+	private static double[] normalize(final double[] vector) {
+		double length = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]);
+		if (length < 1.0E-9) {
+			return new double[] {1.0, 0.0, 0.0};
+		}
+
+		return new double[] {vector[0] / length, vector[1] / length, vector[2] / length};
 	}
 
 	private static long seedHash(final BlockPos pos) {
@@ -928,7 +1084,7 @@ final class PainterGradient {
 	/**
 	 * For each target, its nearest piece of stops and its nearest piece of another row, measured along paths through
 	 * the area, from block to block across faces, edges and corners (1, 1.41 and 1.73 apart). The path (piece 0),
-	 * given {@code patchEdges}, starts at each target's distance past its patch's edge there, but for those whose
+	 * given {@code patchEdges}, starts at each target's distance past its patch's edge there, plus half a block, but for those whose
 	 * edge is negative infinity, which it only reaches through the others. A Dijkstra search from all pieces at once, where
 	 * each block is reached at most once for each row, and twice in all.
 	 */
@@ -944,7 +1100,8 @@ final class PainterGradient {
 			distances.forEach((pos, distance) -> {
 				double edge = patchEdges.get(pos);
 				if (edge > Double.NEGATIVE_INFINITY) {
-					queue.add(new Step(pos, 0, Math.max(0.0, distance - edge)));
+					// From the patch's edge as from its outermost blocks, half a block in, as from any other piece
+					queue.add(new Step(pos, 0, Math.max(0.0, distance - edge) + 0.5));
 				}
 			});
 		}
