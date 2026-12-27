@@ -10,6 +10,11 @@ import com.ookasamoti.iroha.network.IrohaPayloads;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Direction;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import com.ookasamoti.iroha.colorpalette.client.texture.TextureColorAnalyzer;
@@ -27,8 +32,9 @@ import org.jspecify.annotations.Nullable;
  * Turns clicks into Block Painter requests:
  * <ul>
  *   <li>right click paints around the clicked block; held, it traces a path through every block the crosshair
- *   passes over and paints along all of it on release</li>
- *   <li>left click undoes the last paint</li>
+ *   passes over, marking them, and paints along all of it on release</li>
+ *   <li>left click undoes the last paint; while right click is held, it takes the block looked at out of the path
+ *   instead, until the crosshair passes over it again</li>
  * </ul>
  * The same sides as the Block Brush, which paints with right click and restores with left click.
  * <ul>
@@ -52,6 +58,18 @@ public final class BlockPainterClient {
 	 * The blocks pointed at since right click was pressed, in order; null while it is not held.
 	 */
 	private static @Nullable List<BlockPos> path;
+	/**
+	 * The outline of the blocks traced so far, as lines from corner to corner, worked out again as the path grows: it
+	 * is drawn every frame.
+	 */
+	private static List<Vec3[]> outline = List.of();
+	private static int outlined = -1;
+	/**
+	 * A block left click took out of the path: it is not traced again until the crosshair has left it.
+	 */
+	private static @Nullable BlockPos skipped;
+	private static final int OUTLINE_COLOR = 0xFFFFFFFF;
+	private static final float OUTLINE_WIDTH = 2.0F;
 
 	private BlockPainterClient() {
 	}
@@ -92,6 +110,8 @@ public final class BlockPainterClient {
 			IrohaPayloads.sendToServer(PainterPayloads.Open.INSTANCE);
 		} else {
 			path = new ArrayList<>();
+			outlined = -1;
+			skipped = null;
 			extendPath(minecraft);
 		}
 
@@ -99,19 +119,105 @@ public final class BlockPainterClient {
 	}
 
 	/**
-	 * Handles attack (left click) being pressed: undoes the last paint.
+	 * Handles attack (left click) being pressed: undoes the last paint, or while right click is held, takes the
+	 * block looked at out of the path traced so far.
 	 */
 	public static void attack(final Minecraft minecraft) {
+		if (path != null) {
+			if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+				BlockPos pos = hit.getBlockPos().immutable();
+				// Every time it was passed over
+				if (path.removeIf(pos::equals)) {
+					outlined = -1;
+					skipped = pos;
+				}
+			}
+
+			return;
+		}
+
 		IrohaPayloads.sendToServer(PainterPayloads.Undo.INSTANCE);
 		swing(minecraft.player);
 	}
 
 	private static void extendPath(final Minecraft minecraft) {
-		if (path.size() < BlockPainter.MAX_PATH
-			&& minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-			&& (path.isEmpty() || !path.getLast().equals(hit.getBlockPos()))) {
+		if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+			return;
+		}
+
+		if (skipped != null) {
+			if (skipped.equals(hit.getBlockPos())) {
+				return;
+			}
+
+			skipped = null;
+		}
+
+		if (path.size() < BlockPainter.MAX_PATH && (path.isEmpty() || !path.getLast().equals(hit.getBlockPos()))) {
 			path.add(hit.getBlockPos().immutable());
 		}
+	}
+
+	/**
+	 * Draws the outline of the blocks traced so far, while right click is held, so that the player sees what the
+	 * paint will run along: the edges of their shape as one, without the lines between blocks side by side. Called
+	 * where gizmos are collected each frame (see GameTestBlockHighlightRendererMixin).
+	 */
+	public static void emitPathGizmos() {
+		if (path == null) {
+			return;
+		}
+
+		if (outlined != path.size()) {
+			outline = outline(path);
+			outlined = path.size();
+		}
+
+		for (Vec3[] line : outline) {
+			Gizmos.line(line[0], line[1], OUTLINE_COLOR, OUTLINE_WIDTH);
+		}
+	}
+
+	/**
+	 * The edges of the shape {@code blocks} make together. An edge of a block is one of the shape's where of the four
+	 * blocks around it one or three are in, or two across from each other; two side by side make a flat face there,
+	 * and four are inside.
+	 */
+	private static List<Vec3[]> outline(final List<BlockPos> blocks) {
+		Set<BlockPos> in = new HashSet<>(blocks);
+		Set<Long> seen = new HashSet<>();
+		List<Vec3[]> lines = new ArrayList<>();
+		for (BlockPos pos : in) {
+			for (Direction.Axis axis : Direction.Axis.values()) {
+				Direction.Axis b = Direction.Axis.values()[(axis.ordinal() + 1) % 3];
+				Direction.Axis c = Direction.Axis.values()[(axis.ordinal() + 2) % 3];
+				// The block's four edges along the axis, each at a corner on its low end
+				for (int db = 0; db < 2; db++) {
+					for (int dc = 0; dc < 2; dc++) {
+						BlockPos corner = pos.relative(b, db).relative(c, dc);
+						if (!seen.add(corner.asLong() * 3 + axis.ordinal())) {
+							continue;
+						}
+
+						boolean[] around = new boolean[4];
+						int count = 0;
+						for (int k = 0; k < 4; k++) {
+							around[k] = in.contains(corner.relative(b, -(k & 1)).relative(c, -(k >> 1)));
+							count += around[k] ? 1 : 0;
+						}
+
+						boolean across = count == 2 && around[0] == around[3];
+						if (count == 1 || count == 3 || across) {
+							Vec3 start = new Vec3(corner.getX(), corner.getY(), corner.getZ());
+							BlockPos end = corner.relative(axis, 1);
+							lines.add(new Vec3[] {start, new Vec3(end.getX(), end.getY(), end.getZ())});
+						}
+					}
+				}
+			}
+		}
+
+		return lines;
 	}
 
 	public static void pick(final Minecraft minecraft) {
