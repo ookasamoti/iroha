@@ -19,9 +19,23 @@ public final class PainterPath {
 	/**
 	 * Returns every block whose center lies within {@code radius} + 0.5 of the path, with its distance to the path.
 	 * Plain arithmetic on block coordinates (a block's center is its corner + 0.5 on each axis, which cancels out of
-	 * the differences): a radius 30 sphere alone is over 200,000 blocks to measure.
+	 * the differences): a radius 64 sphere alone is over a million blocks to measure.
 	 */
 	public static Map<BlockPos, Double> distances(final List<BlockPos> path, final int radius) {
+		Long2DoubleOpenHashMap squared = squaredDistances(path, radius);
+		Map<BlockPos, Double> distances = new HashMap<>(squared.size() * 4 / 3 + 1);
+		for (Long2DoubleMap.Entry entry : squared.long2DoubleEntrySet()) {
+			distances.put(BlockPos.of(entry.getLongKey()), Math.sqrt(entry.getDoubleValue()));
+		}
+
+		return distances;
+	}
+
+	/**
+	 * {@link #distances} squared, keyed by {@link BlockPos#asLong}: small enough to hold for a whole sphere, of which
+	 * the painter only takes the blocks it reaches.
+	 */
+	public static Long2DoubleOpenHashMap squaredDistances(final List<BlockPos> path, final int radius) {
 		List<Integer> kept = thin(path, radius);
 		double reach = radius + 0.5;
 		double reachSqr = reach * reach;
@@ -63,12 +77,7 @@ public final class PainterPath {
 			}
 		}
 
-		Map<BlockPos, Double> distances = new HashMap<>(squared.size() * 4 / 3 + 1);
-		for (Long2DoubleMap.Entry entry : squared.long2DoubleEntrySet()) {
-			distances.put(BlockPos.of(entry.getLongKey()), Math.sqrt(entry.getDoubleValue()));
-		}
-
-		return distances;
+		return squared;
 	}
 
 	/**

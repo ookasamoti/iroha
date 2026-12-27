@@ -3,6 +3,7 @@ package com.ookasamoti.iroha.blockpainter.client;
 import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
 import java.util.List;
+import java.util.function.IntPredicate;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
@@ -12,14 +13,28 @@ import org.joml.Matrix3x2fStack;
  * What the Block Painter shows over its icon in a slot:
  * <ul>
  *   <li>on the left, the selected row's block at half size, with the rows above and below it smaller (Clustered:
- *   the base, with the cluster below)</li>
- *   <li>in Gradient, the side the gradient does not run to darkened, so the icon reads as the gradient's start</li>
- *   <li>the radius where the stack count would be</li>
+ *   the first base, with the first cluster below)</li>
+ *   <li>in Gradient and Grow, the side the rows run to first on top, the other darkened</li>
+ *   <li>the radius where the stack count would be, small, after an "r", under the blocks; not in the creative menu's item list</li>
  * </ul>
  */
 public final class PainterIcon {
 	private static final float SELECTED_SCALE = 0.5F;
 	private static final float NEIGHBOUR_SCALE = 0.375F;
+	/**
+	 * The radius label's color: white, as a stack count's.
+	 */
+	private static final int RADIUS_COLOR = 0xFFFFFFFF;
+	/**
+	 * The radius label's size against the font's: 6 pixels high rather than 8, leaving room for the blocks.
+	 */
+	private static final float RADIUS_SCALE = 0.75F;
+
+	/**
+	 * Whether a slot of the creative menu's item list is being drawn (see AbstractContainerScreenMixin): the radius
+	 * is not shown there.
+	 */
+	public static boolean inCreativeList;
 
 	private PainterIcon() {
 	}
@@ -36,18 +51,49 @@ public final class PainterIcon {
 			above = settings.neighbourSlot(items, -1);
 			below = settings.neighbourSlot(items, 1);
 		} else {
-			selected = pattern.firstSlot();
+			PainterSettings.Options options = settings.options();
+			selected = firstRow(items, row -> pattern != PainterPattern.CLUSTERED || options.isBase(row), -1);
 			above = -1;
-			below = pattern.firstSlot() + 1;
+			below = firstRow(items, row -> pattern != PainterPattern.CLUSTERED || options.isCluster(row), pattern == PainterPattern.CLUSTERED ? -1 : selected);
 		}
 
-		boolean gradient = pattern == PainterPattern.GRADIENT;
+		// The blocks go over the radius where they meet, the row below the selected one most of all: a later stratum,
+		// since text otherwise goes over items
+		if (!inCreativeList) {
+			drawRadius(graphics, font, "r" + settings.options().radius(), x, y);
+		}
+
+		graphics.nextStratum();
+		boolean gradient = pattern.hasDirection();
 		drawBlock(graphics, items, above, x + 1, y - 2, NEIGHBOUR_SCALE, gradient && !settings.gradientUp());
 		drawBlock(graphics, items, below, x + 1, y + 12, NEIGHBOUR_SCALE, gradient && settings.gradientUp());
 		drawBlock(graphics, items, selected, x, y + 4, SELECTED_SCALE, false);
+	}
 
-		String radius = Integer.toString(settings.options().radius());
-		graphics.drawString(font, radius, x + 19 - 2 - font.width(radius), y + 6 + 3, -1, true);
+	/**
+	 * Draws {@code label} at {@link #RADIUS_SCALE} of the font size, its bottom right corner where the stack count's
+	 * would be.
+	 */
+	private static void drawRadius(final GuiGraphics graphics, final Font font, final String label, final int x, final int y) {
+		Matrix3x2fStack pose = graphics.pose();
+		pose.pushMatrix();
+		pose.translate(x + 19 - 2, y + 6 + 3 + font.lineHeight);
+		pose.scale(RADIUS_SCALE, RADIUS_SCALE);
+		graphics.drawString(font, label, -font.width(label), -font.lineHeight, RADIUS_COLOR, true);
+		pose.popMatrix();
+	}
+
+	/**
+	 * The first filled row after {@code after} that {@code uses}, or -1.
+	 */
+	private static int firstRow(final List<ItemStack> items, final IntPredicate uses, final int after) {
+		for (int row = after + 1; row < PainterSettings.ROWS; row++) {
+			if (!items.get(row).isEmpty() && uses.test(row)) {
+				return row;
+			}
+		}
+
+		return -1;
 	}
 
 	private static void drawBlock(

@@ -18,12 +18,16 @@ public final class PainterPayloads {
 	}
 
 	/**
-	 * Left click released: paints around the blocks pointed at while it was held, one for a plain click.
+	 * Right click released: paints around the blocks pointed at while it was held, one for a plain click.
+	 *
+	 * @param colors the average color of each row's block (0 for an empty row), which only the client can work out
+	 *               from the textures: automatic Gradient weights go by them
 	 */
-	public record Paint(List<BlockPos> path) implements CustomPacketPayload {
+	public record Paint(List<BlockPos> path, List<Integer> colors) implements CustomPacketPayload {
 		public static final CustomPacketPayload.Type<Paint> TYPE = new CustomPacketPayload.Type<>(Iroha.id("painter_paint"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Paint> STREAM_CODEC = StreamCodec.composite(
 			BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(BlockPainter.MAX_PATH)), Paint::path,
+			ByteBufCodecs.INT.apply(ByteBufCodecs.list(PainterSettings.ROWS)), Paint::colors,
 			Paint::new
 		);
 
