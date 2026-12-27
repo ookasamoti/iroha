@@ -24,6 +24,12 @@ final class PainterTidy {
 	}
 
 	/**
+	 * The directions and the axes, made once: {@code values()} makes a new array each time.
+	 */
+	private static final Direction[] DIRECTIONS = Direction.values();
+	private static final Direction.Axis[] AXIS_VALUES = Direction.Axis.values();
+
+	/**
 	 * Tidies the bands of a laid out gradient to the rules below, in order.
 	 * <ol>
 	 * <li>Blocks of rows apart (see {@link PainterSpacing#apart}) never share a face, but where a band runs across
@@ -60,7 +66,7 @@ final class PainterTidy {
 		int moves = ideals.size() * SEPARATE_MOVES;
 		while (!queue.isEmpty() && moves > 0) {
 			BlockPos pos = queue.poll();
-			for (Direction direction : Direction.values()) {
+			for (Direction direction : DIRECTIONS) {
 				BlockPos neighbor = across(rows, pos, direction);
 				Integer other = neighbor == null ? null : rows.get(neighbor);
 				int row = rows.get(pos);
@@ -108,7 +114,7 @@ final class PainterTidy {
 			return next;
 		}
 
-		for (Direction step : Direction.values()) {
+		for (Direction step : DIRECTIONS) {
 			if (step.getAxis() == direction.getAxis() || step.getAxis() == axis) {
 				continue;
 			}
@@ -135,7 +141,7 @@ final class PainterTidy {
 	 */
 	private static int faceTouches(final Map<BlockPos, Integer> rows, final BlockPos pos) {
 		int touches = 0;
-		for (Direction direction : Direction.values()) {
+		for (Direction direction : DIRECTIONS) {
 			BlockPos next = across(rows, pos, direction);
 			if (next != null && sameRow(rows, pos, next)) {
 				touches++;
@@ -163,7 +169,7 @@ final class PainterTidy {
 	 * Whether {@code pos} could take {@code row} with no face neighbour it clashes with (see {@link #clash}).
 	 */
 	private static boolean fits(final Map<BlockPos, Integer> rows, final PainterSpacing spacing, final BlockPos pos, final int row) {
-		for (Direction direction : Direction.values()) {
+		for (Direction direction : DIRECTIONS) {
 			BlockPos next = across(rows, pos, direction);
 			Integer other = next == null ? null : rows.get(next);
 			if (other != null && clash(rows, spacing, pos, row, next, other, direction.getAxis())) {
@@ -200,7 +206,7 @@ final class PainterTidy {
 	 * Whether {@code pos} shares a face with a block of {@code row} across {@code axis}, not along it.
 	 */
 	private static boolean beside(final Map<BlockPos, Integer> rows, final BlockPos pos, final int row, final Direction.Axis axis) {
-		for (Direction direction : Direction.values()) {
+		for (Direction direction : DIRECTIONS) {
 			if (direction.getAxis() == axis) {
 				continue;
 			}
@@ -293,11 +299,14 @@ final class PainterTidy {
 		final List<BlockPos> targets, final Map<BlockPos, Integer> rows, final Map<BlockPos, Integer> ideals, final PainterSpacing spacing,
 		final RandomSource random
 	) {
+		// What straightGain and evenEdges come to for each block as the rows stand, until they change
+		Map<BlockPos, Integer> scores = new HashMap<>();
+		Map<BlockPos, Integer> evens = new HashMap<>();
 		for (int round = 0; round < STRAIGHT_ROUNDS; round++) {
 			boolean changed = false;
 			for (BlockPos pos : targets) {
 				Integer row = rows.get(pos);
-				if (row == null || !isStraightMiddle(rows, pos) && evenEdges(rows, pos) == 0) {
+				if (row == null || !isStraightMiddle(rows, pos) && evens.computeIfAbsent(pos, key -> evenEdges(rows, key)) == 0) {
 					continue;
 				}
 
@@ -305,7 +314,7 @@ final class PainterTidy {
 				// A move that changes nothing around may still free a run further on: tried at times, but not last
 				int bestGain = 0;
 				double bestTie = 0.0;
-				for (Direction direction : Direction.values()) {
+				for (Direction direction : DIRECTIONS) {
 					BlockPos across = across(rows, pos, direction);
 					Integer other = across == null ? null : rows.get(across);
 					if (other == null || other.equals(row)) {
@@ -318,7 +327,7 @@ final class PainterTidy {
 							continue;
 						}
 
-						int gain = straightGain(rows, spacing, moves);
+						int gain = straightGain(rows, spacing, moves, scores, evens);
 						double tie = random.nextDouble();
 						if (gain > bestGain || gain == bestGain && tie > bestTie) {
 							best = moves;
@@ -330,6 +339,9 @@ final class PainterTidy {
 
 				if (best != null && (bestGain > 0 || round < STRAIGHT_ROUNDS - 1 && random.nextBoolean())) {
 					rows.putAll(best);
+					// Only what the moved blocks could change is worked out again
+					forgetNear(scores, best.keySet(), SCORE_REACH);
+					forgetNear(evens, best.keySet(), EVEN_REACH);
 					changed = true;
 				}
 			}
@@ -355,7 +367,7 @@ final class PainterTidy {
 		}
 
 		moves.put(pos, row);
-		for (Direction direction : Direction.values()) {
+		for (Direction direction : DIRECTIONS) {
 			BlockPos neighbor = across(rows, pos, direction);
 			if (neighbor == null) {
 				continue;
@@ -378,23 +390,30 @@ final class PainterTidy {
 	 * How many fewer straight runs there are around {@code moves} once they are made, and too even runs at a slant or
 	 * zigzagging through them (see {@link #evenEdges}), blocks joined to their row only at corners counting
 	 * {@link #LONE_COST} each, or -1 if they would leave a block not joined to its row at all (a stray) or blocks
-	 * that clash face to face.
+	 * that clash face to face. {@code scores} and {@code evens} keep what each block comes to before the moves, as
+	 * long as the rows stand.
 	 */
-	private static int straightGain(final Map<BlockPos, Integer> rows, final PainterSpacing spacing, final Map<BlockPos, Integer> moves) {
+	private static int straightGain(
+		final Map<BlockPos, Integer> rows, final PainterSpacing spacing, final Map<BlockPos, Integer> moves, final Map<BlockPos, Integer> scores,
+		final Map<BlockPos, Integer> evens
+	) {
+		// Only blocks of the area count: the rest have no row, before or after
 		Set<BlockPos> around = new HashSet<>();
 		for (BlockPos pos : moves.keySet()) {
 			for (BlockPos block : BlockPos.betweenClosed(pos.offset(-2, -2, -2), pos.offset(2, 2, 2))) {
-				around.add(block.immutable());
+				if (rows.containsKey(block)) {
+					around.add(block.immutable());
+				}
 			}
 		}
 
 		int before = 0;
 		for (BlockPos block : around) {
-			before += straightMiddles(rows, block) + LONE_COST * lone(rows, spacing, block);
+			before += scores.computeIfAbsent(block, key -> straightMiddles(rows, key) + LONE_COST * lone(rows, spacing, key));
 		}
 
 		for (BlockPos pos : moves.keySet()) {
-			before += evenEdges(rows, pos);
+			before += evens.computeIfAbsent(pos, key -> evenEdges(rows, key));
 		}
 
 		Map<BlockPos, Integer> old = new HashMap<>();
@@ -411,7 +430,7 @@ final class PainterTidy {
 
 			for (BlockPos pos : moves.keySet()) {
 				List<BlockPos> touching = new ArrayList<>(List.of(pos));
-				for (Direction direction : Direction.values()) {
+				for (Direction direction : DIRECTIONS) {
 					BlockPos next = across(rows, pos, direction);
 					if (next != null) {
 						touching.add(next);
@@ -455,12 +474,12 @@ final class PainterTidy {
 		}
 
 		int count = 0;
-		for (Direction face : Direction.values()) {
+		for (Direction face : DIRECTIONS) {
 			if (!isEdge(rows, pos, row, face)) {
 				continue;
 			}
 
-			for (Direction.Axis axis : Direction.Axis.values()) {
+			for (Direction.Axis axis : AXIS_VALUES) {
 				if (axis == face.getAxis()) {
 					continue;
 				}
@@ -493,7 +512,27 @@ final class PainterTidy {
 	 * the edge. Straight runs are {@link #straightMiddles}.
 	 */
 	private static int evenEdges(final Map<BlockPos, Integer> rows, final BlockPos pos) {
+		Integer row = rows.get(pos);
+		if (row == null) {
+			return 0;
+		}
+
+		// Whether the block next to pos along each way is of another row: pos is in a run only where the run's edge
+		// passes beside it, on its side (that way) or across (the other way)
+		boolean[] edge = new boolean[AXES.length];
+		boolean any = false;
+		for (int a = 0; a < AXES.length; a++) {
+			Integer other = rows.get(pos.offset(AXES[a][0], AXES[a][1], AXES[a][2]));
+			edge[a] = other != null && other.intValue() != row;
+			any |= edge[a];
+		}
+
+		if (!any) {
+			return 0;
+		}
+
 		int found = 0;
+		BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 		for (int[] u : AXES) {
 			for (int[] v : AXES) {
 				if (u[0] * v[0] + u[1] * v[1] + u[2] * v[2] != 0) {
@@ -503,12 +542,43 @@ final class PainterTidy {
 				for (int kind = 1; kind < 3; kind++) {
 					int length = kind == 1 ? DIAGONAL : ZIGZAG;
 					int[] out = kind == 2 ? u : v;
-					for (int k = 0; k < length; k++) {
-						int[] at = edgeCell(kind, u, v, k);
-						// pos as the k-th block of the run on its side, or as the one across from it
-						for (int side = 0; side < 2; side++) {
-							BlockPos first = pos.offset(-at[0] - side * out[0], -at[1] - side * out[1], -at[2] - side * out[2]);
-							if (evenEdge(rows, kind, u, v, first, length)) {
+					int ahead = axisOf(out);
+					for (int side = 0; side < 2; side++) {
+						// pos as a block of the run on its side, with another row ahead; or as the one across, with
+						// another row behind
+						if (!edge[side == 0 ? ahead : ahead ^ 1]) {
+							continue;
+						}
+
+						// The run's block here, and whether the blocks before and after it in the run could be of its row:
+						// at 45 degrees a step along u and v; in a zigzag along v and back or on along u, by k's parity
+						int cx = pos.getX() - side * out[0];
+						int cy = pos.getY() - side * out[1];
+						int cz = pos.getZ() - side * out[2];
+						Integer runRow = rows.get(probe.set(cx, cy, cz));
+						if (runRow == null) {
+							continue;
+						}
+
+						boolean[] before = new boolean[2];
+						boolean[] after = new boolean[2];
+						for (int parity = 0; parity < 2; parity++) {
+							int back = kind == 1 ? 1 : parity == 0 ? -1 : 1;
+							int on = kind == 1 ? 1 : parity == 0 ? 1 : -1;
+							before[parity] = sameAs(rows, probe, cx - v[0] - back * u[0], cy - v[1] - back * u[1], cz - v[2] - back * u[2], runRow);
+							after[parity] = sameAs(rows, probe, cx + v[0] + on * u[0], cy + v[1] + on * u[1], cz + v[2] + on * u[2], runRow);
+						}
+
+						for (int k = 0; k < length; k++) {
+							if (k > 0 && !before[k % 2] || k < length - 1 && !after[k % 2]) {
+								continue;
+							}
+
+							int a = kind == 1 ? k : k % 2;
+							int x = pos.getX() - a * u[0] - k * v[0] - side * out[0];
+							int y = pos.getY() - a * u[1] - k * v[1] - side * out[1];
+							int z = pos.getZ() - a * u[2] - k * v[2] - side * out[2];
+							if (evenEdge(rows, kind, u, v, x, y, z, length, probe)) {
 								found++;
 							}
 						}
@@ -521,31 +591,77 @@ final class PainterTidy {
 	}
 
 	/**
-	 * Where the {@code k}-th block of a run of edge lies from its first: along {@code u} and {@code v} at once at 45
-	 * degrees ({@code kind} 1), along {@code v} a block to and fro along {@code u} for a zigzag (2).
+	 * How far, block by block along each axis, a block's row counts towards another's {@link #straightMiddles} and
+	 * {@link #lone}, and towards its {@link #evenEdges}, at the most: a step up or down included.
 	 */
-	private static int[] edgeCell(final int kind, final int[] u, final int[] v, final int k) {
-		int a = kind == 1 ? k : k % 2;
-		return new int[] {a * u[0] + k * v[0], a * u[1] + k * v[1], a * u[2] + k * v[2]};
+	private static final int SCORE_REACH = 3;
+	private static final int EVEN_REACH = 7;
+
+	/**
+	 * Drops from {@code known} the blocks within {@code reach} of any of {@code moved} along each axis.
+	 */
+	private static void forgetNear(final Map<BlockPos, Integer> known, final Set<BlockPos> moved, final int reach) {
+		known.keySet().removeIf(pos -> {
+			for (BlockPos near : moved) {
+				if (Math.abs(pos.getX() - near.getX()) <= reach && Math.abs(pos.getY() - near.getY()) <= reach
+					&& Math.abs(pos.getZ() - near.getZ()) <= reach) {
+					return true;
+				}
+			}
+
+			return false;
+		});
 	}
 
 	/**
-	 * Whether a run of edge starts at {@code first}: its blocks all of one row, each with one of another row across
-	 * the edge from it, {@code v} from it at 45 degrees, {@code u} for a zigzag.
+	 * Whether the block at (x, y, z) is of {@code row}.
 	 */
-	private static boolean evenEdge(final Map<BlockPos, Integer> rows, final int kind, final int[] u, final int[] v, final BlockPos first, final int length) {
-		Integer row = rows.get(first);
+	private static boolean sameAs(final Map<BlockPos, Integer> rows, final BlockPos.MutableBlockPos probe, final int x, final int y, final int z, final int row) {
+		Integer here = rows.get(probe.set(x, y, z));
+		return here != null && here == row;
+	}
+
+	/**
+	 * The index in {@link #AXES} of a way along an axis; that of the opposite way is it with the lowest bit flipped.
+	 */
+	private static int axisOf(final int[] way) {
+		for (int a = 0; a < AXES.length; a++) {
+			if (AXES[a][0] == way[0] && AXES[a][1] == way[1] && AXES[a][2] == way[2]) {
+				return a;
+			}
+		}
+
+		throw new IllegalArgumentException();
+	}
+
+	/**
+	 * Whether a run of edge starts at (x, y, z): its blocks all of one row, each with one of another row across the
+	 * edge from it, {@code v} from it at 45 degrees ({@code kind} 1), {@code u} for a zigzag (2). The {@code k}-th
+	 * block lies along {@code u} and {@code v} at once from the first at 45 degrees, along {@code v} a block to and
+	 * fro along {@code u} in a zigzag. {@code probe} is only for looking blocks up.
+	 */
+	private static boolean evenEdge(
+		final Map<BlockPos, Integer> rows, final int kind, final int[] u, final int[] v, final int x, final int y, final int z, final int length,
+		final BlockPos.MutableBlockPos probe
+	) {
+		Integer row = rows.get(probe.set(x, y, z));
 		if (row == null) {
 			return false;
 		}
 
 		int[] out = kind == 2 ? u : v;
 		for (int k = 0; k < length; k++) {
-			int[] at = edgeCell(kind, u, v, k);
-			BlockPos in = first.offset(at[0], at[1], at[2]);
-			Integer here = rows.get(in);
-			Integer across = rows.get(in.offset(out[0], out[1], out[2]));
-			if (here == null || here.intValue() != row || across == null || across.intValue() == row) {
+			int a = kind == 1 ? k : k % 2;
+			int inX = x + a * u[0] + k * v[0];
+			int inY = y + a * u[1] + k * v[1];
+			int inZ = z + a * u[2] + k * v[2];
+			Integer here = rows.get(probe.set(inX, inY, inZ));
+			if (here == null || here.intValue() != row) {
+				return false;
+			}
+
+			Integer across = rows.get(probe.set(inX + out[0], inY + out[1], inZ + out[2]));
+			if (across == null || across.intValue() == row) {
 				return false;
 			}
 		}
