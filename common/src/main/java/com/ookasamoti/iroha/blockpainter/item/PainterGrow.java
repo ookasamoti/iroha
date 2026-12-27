@@ -19,10 +19,11 @@ import net.minecraft.world.level.block.Block;
  * row already in the area grown outwards, a layer of each row after it in turn.
  * <p>
  * The core is every block of the area of the selected row or of a row before it, the way the selection runs (the
- * side darkened on the icon), targets or not: it stays as it is. Around it come the rows after the selected one,
- * one layer each, as thick as the band width times the row's weight, measured straight from the nearest block of the
- * core; past the last layer the area stays as it is. Only those rows are painted, over whatever was there, their own
- * blocks included. The path itself is painted with the selected row first, joining the core (see {@link #growRows}).
+ * side darkened on the icon), targets or not: it stays as it is, but on the path. Around it come the rows after the
+ * selected one, one layer each, as thick as the band width times the row's weight, measured straight from the nearest
+ * block of the core; past the last layer the area stays as it is. Only those rows are painted, over whatever was
+ * there, their own blocks included. The path itself is painted with the selected row first, over the core's other
+ * rows too, and joins the core (see {@link #growRows}).
  * <p>
  * The edges between the layers, and the outer one, waver a little over a few blocks, the way a Gradient's do, but
  * keep to the core's shape: right against the core they do not waver at all, so the first layer always covers it.
@@ -126,13 +127,13 @@ final class PainterGrow {
 		final Map<BlockPos, Double> distances, final Set<BlockPos> hidden, final RandomSource random
 	) {
 		int count = widths.length - 1;
-		// The blocks of the path alone are painted with the selected row, as a brush paints them: they grow the core,
-		// and the layers ring the two as one
+		// The blocks of the path alone are painted with the selected row, as a brush paints them, the core's included:
+		// they grow the core, and the layers ring the two as one
 		PainterNoise waves = new PainterNoise(random);
 		Set<BlockPos> grown = new HashSet<>(core);
 		Map<BlockPos, Integer> painted = new HashMap<>();
 		for (BlockPos pos : targets) {
-			if (!core.contains(pos) && path.contains(pos)) {
+			if (path.contains(pos)) {
 				painted.put(pos, 0);
 				grown.add(pos);
 			}
