@@ -76,10 +76,6 @@ final class PainterGrow {
 			layers.add(row);
 		}
 
-		if (layers.isEmpty()) {
-			return result;
-		}
-
 		double[] all = PainterGradient.bandWidths(options, PainterPattern.GROW, slots, colors);
 		// Rows as tidying sees them: 0 the core, then each layer
 		double[] widths = new double[layers.size() + 1];
@@ -140,6 +136,11 @@ final class PainterGrow {
 				painted.put(pos, 0);
 				grown.add(pos);
 			}
+		}
+
+		// No row comes after the selected one: the path alone is painted
+		if (count == 0) {
+			return painted;
 		}
 
 		Map<BlockPos, Double> fromCore = grown.isEmpty() ? null : coreDistances(grown, targets, others);
