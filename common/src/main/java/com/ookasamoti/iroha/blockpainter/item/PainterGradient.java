@@ -728,7 +728,7 @@ final class PainterGradient {
 			for (Direction direction : Direction.values()) {
 				BlockPos next = PainterTidy.across(distances, pos, direction);
 				Integer other = next == null ? null : stops.get(next);
-				if (other != null && spacing.apart(row, other)) {
+				if (other != null && PainterTidy.clash(stops, spacing, pos, row, next, other, direction.getAxis())) {
 					BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1)).forEach(near -> wrong.add(near.immutable()));
 					break;
 				}
