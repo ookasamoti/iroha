@@ -1,6 +1,7 @@
 package com.ookasamoti.iroha.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.ookasamoti.iroha.blockpainter.client.BlockPainterClient;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.ookasamoti.iroha.colorpalette.client.ClientHighlightState;
 import com.ookasamoti.iroha.colorpalette.client.HighlightRenderer;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * カラーパレットの面ハイライトを描画する。
+ * カラーパレットの面ハイライトと、ブロックペインターで長押し中になぞったブロックの輪郭を描画する。
  * LevelRendererが毎フレーム、デバッグ描画の後にこのメソッドを呼ぶ(ローダーに依存しない)。
  */
 @Mixin(GameTestBlockHighlightRenderer.class)
@@ -22,5 +23,7 @@ public abstract class GameTestBlockHighlightRendererMixin {
 		for (HighlightMarker marker : ClientHighlightState.get()) {
 			HighlightRenderer.drawFace(poseStack, buffers, marker.pos(), marker.direction());
 		}
+
+		BlockPainterClient.renderPath(poseStack, buffers);
 	}
 }
