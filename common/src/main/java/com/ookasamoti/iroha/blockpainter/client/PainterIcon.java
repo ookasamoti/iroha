@@ -15,12 +15,26 @@ import org.joml.Matrix3x2fStack;
  *   <li>on the left, the selected row's block at half size, with the rows above and below it smaller (Clustered:
  *   the first base, with the first cluster below)</li>
  *   <li>in Gradient and Grow, the side the rows run to first on top, the other darkened</li>
- *   <li>the radius where the stack count would be</li>
+ *   <li>the radius where the stack count would be, small, after an "r", under the blocks; not in the creative menu's item list</li>
  * </ul>
  */
 public final class PainterIcon {
 	private static final float SELECTED_SCALE = 0.5F;
 	private static final float NEIGHBOUR_SCALE = 0.375F;
+	/**
+	 * The radius label's color: white, as a stack count's.
+	 */
+	private static final int RADIUS_COLOR = 0xFFFFFFFF;
+	/**
+	 * The radius label's size against the font's: 6 pixels high rather than 8, leaving room for the blocks.
+	 */
+	private static final float RADIUS_SCALE = 0.75F;
+
+	/**
+	 * Whether a slot of the creative menu's item list is being drawn (see AbstractContainerScreenMixin): the radius
+	 * is not shown there.
+	 */
+	public static boolean inCreativeList;
 
 	private PainterIcon() {
 	}
@@ -43,13 +57,30 @@ public final class PainterIcon {
 			below = firstRow(items, row -> pattern != PainterPattern.CLUSTERED || options.isCluster(row), pattern == PainterPattern.CLUSTERED ? -1 : selected);
 		}
 
+		// The blocks go over the radius where they meet, the row below the selected one most of all: a later stratum,
+		// since text otherwise goes over items
+		if (!inCreativeList) {
+			drawRadius(graphics, font, "r" + settings.options().radius(), x, y);
+		}
+
+		graphics.nextStratum();
 		boolean gradient = pattern.hasDirection();
 		drawBlock(graphics, items, above, x + 1, y - 2, NEIGHBOUR_SCALE, gradient && !settings.gradientUp());
 		drawBlock(graphics, items, below, x + 1, y + 12, NEIGHBOUR_SCALE, gradient && settings.gradientUp());
 		drawBlock(graphics, items, selected, x, y + 4, SELECTED_SCALE, false);
+	}
 
-		String radius = Integer.toString(settings.options().radius());
-		graphics.text(font, radius, x + 19 - 2 - font.width(radius), y + 6 + 3, -1, true);
+	/**
+	 * Draws {@code label} at {@link #RADIUS_SCALE} of the font size, its bottom right corner where the stack count's
+	 * would be.
+	 */
+	private static void drawRadius(final GuiGraphicsExtractor graphics, final Font font, final String label, final int x, final int y) {
+		Matrix3x2fStack pose = graphics.pose();
+		pose.pushMatrix();
+		pose.translate(x + 19 - 2, y + 6 + 3 + font.lineHeight);
+		pose.scale(RADIUS_SCALE, RADIUS_SCALE);
+		graphics.text(font, label, -font.width(label), -font.lineHeight, RADIUS_COLOR, true);
+		pose.popMatrix();
 	}
 
 	/**
