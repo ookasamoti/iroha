@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockpainter.client;
 
+import com.ookasamoti.iroha.menu.GhostEntryMenu;
 import com.ookasamoti.iroha.menu.GhostEntryScreens;
 import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
@@ -21,6 +22,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The Block Painter's menu, laid out like the structure block's screen: widgets with gray labels on the darkened
@@ -286,7 +289,47 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 			}
 		}
 
-		return super.keyPressed(event);
+		return GhostEntryScreens.selectWithPick(this.minecraft, this.menu, this.hoveredSlot, event) || super.keyPressed(event);
+	}
+
+	/**
+	 * How far, in GUI pixels, pick block must be dragged up or down from where it was pressed to also set the way
+	 * the gradient runs: half a slot.
+	 */
+	private static final double PICK_DRAG = 9.0;
+	/**
+	 * The slot pick block was pressed on, and where, until it is let go; null otherwise.
+	 */
+	private @Nullable Slot pickSlot;
+	private double pickY;
+
+	/**
+	 * Pick block on a slot selects it once let go: dragged down half a slot or more, the gradient runs down the list
+	 * from it (the rows above darkened), dragged up, up the list; otherwise it keeps its way.
+	 */
+	@Override
+	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+		if (this.minecraft.options.keyPickItem.matchesMouse(event) && this.hoveredSlot != null && this.menu.isGhostSlot(this.hoveredSlot.index)
+			&& this.menu.getCarried().isEmpty()) {
+			this.pickSlot = this.hoveredSlot;
+			this.pickY = event.y();
+			return true;
+		}
+
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseReleased(final MouseButtonEvent event) {
+		if (this.pickSlot != null && this.minecraft.options.keyPickItem.matchesMouse(event)) {
+			double moved = event.y() - this.pickY;
+			int way = moved >= PICK_DRAG ? GhostEntryMenu.WAY_DOWN : moved <= -PICK_DRAG ? GhostEntryMenu.WAY_UP : GhostEntryMenu.KEEP_WAY;
+			GhostEntryScreens.select(this.minecraft, this.menu, this.pickSlot, way);
+			this.pickSlot = null;
+			return true;
+		}
+
+		return super.mouseReleased(event);
 	}
 
 	@Override
@@ -308,7 +351,8 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 
 	@Override
 	protected void extractSlot(final GuiGraphicsExtractor graphics, final Slot slot, final int mouseX, final int mouseY) {
-		// Rows the pattern does not use are drawn dark, as the rows the gradient does not reach on the icon
+		// Rows the pattern does not use, or in Gradient and Grow those behind the selection, are drawn dark, as on the
+		// icon
 		GuiItemTint.color = this.isUnusedRow(slot.index) ? GuiItemTint.DARK : GuiItemTint.NONE;
 		try {
 			super.extractSlot(graphics, slot, mouseX, mouseY);
@@ -326,7 +370,9 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		PainterSettings.Options options = settings.options();
 		return switch (options.pattern()) {
 			case CLUSTERED -> !options.isBase(slotIndex) && !options.isCluster(slotIndex);
-			case GRADIENT, GROW, RANDOM -> false;
+			// The rows on the other side of the selection from the way it runs, as the icon darkens them
+			case GRADIENT, GROW -> settings.gradientUp() ? slotIndex > settings.selectedSlot() : slotIndex < settings.selectedSlot();
+			case RANDOM -> false;
 		};
 	}
 
