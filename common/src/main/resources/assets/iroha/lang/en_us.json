@@ -35,6 +35,7 @@
   "iroha.block_painter.already_registered": "%s is already registered",
   "iroha.block_painter.pattern": "Pattern",
   "iroha.block_painter.pattern.gradient": "Gradient",
+  "iroha.block_painter.pattern.grow": "Grow",
   "iroha.block_painter.pattern.random": "Random",
   "iroha.block_painter.pattern.clustered": "Clustered",
   "iroha.block_painter.block": "Block",

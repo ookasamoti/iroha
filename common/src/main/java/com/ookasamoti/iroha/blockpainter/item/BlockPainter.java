@@ -95,12 +95,20 @@ public final class BlockPainter {
 		// Each target's state, read once: the pattern and the painting below both need it
 		Map<BlockPos, BlockState> states = new HashMap<>();
 		Map<Block, Boolean> included = new HashMap<>();
+		// The rest of the area's blocks, never painted: Grow still grows the shape of those of its rows
+		Map<BlockPos, Block> others = new HashMap<>();
 		PainterPath.distances(path, settings.options().radius()).forEach((pos, distance) -> {
 			if (level.isLoaded(pos)) {
 				BlockState state = level.getBlockState(pos);
-				if (!state.isAir() && included.computeIfAbsent(state.getBlock(), targets::includes) && level.mayInteract(player, pos)) {
+				if (state.isAir()) {
+					return;
+				}
+
+				if (included.computeIfAbsent(state.getBlock(), targets::includes) && level.mayInteract(player, pos)) {
 					distances.put(pos, distance);
 					states.put(pos, state);
+				} else {
+					others.put(pos, state.getBlock());
 				}
 			}
 		});
@@ -115,7 +123,7 @@ public final class BlockPainter {
 		List<Change> changes = new ArrayList<>();
 		// Most targets share a few states and the pattern a few blocks, so each pair is worked out once
 		Map<BlockState, Map<Block, Optional<BlockState>>> replacements = new HashMap<>();
-		PainterPatterns.assign(settings, distances, pos -> states.get(pos).getBlock(), hidden, colors, level.getRandom()).forEach((pos, block) -> {
+		PainterPatterns.assign(settings, path, distances, pos -> states.get(pos).getBlock(), others, hidden, colors, level.getRandom()).forEach((pos, block) -> {
 			BlockState old = states.get(pos);
 			BlockState replacement = replacements.computeIfAbsent(old, key -> new HashMap<>())
 				.computeIfAbsent(block, key -> Optional.ofNullable(BlockBrushPainter.createReplacement(old, key, false)))

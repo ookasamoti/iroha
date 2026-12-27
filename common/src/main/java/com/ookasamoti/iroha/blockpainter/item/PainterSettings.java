@@ -136,12 +136,12 @@ public record PainterSettings(Options options, ItemContainerContents blocks, int
 			return this;
 		}
 
-		return new PainterSettings(this.options, this.blocks, slot, this.options.pattern() == PainterPattern.GRADIENT ? up : this.gradientUp);
+		return new PainterSettings(this.options, this.blocks, slot, this.options.pattern().hasDirection() ? up : this.gradientUp);
 	}
 
 	/**
 	 * Moves the selection to the next filled row in {@code direction} (+1 down, -1 up), wrapping around. In Gradient
-	 * the direction also becomes the gradient's.
+	 * and Grow the direction also becomes the gradient's.
 	 */
 	public PainterSettings cycle(final int direction) {
 		if (!this.options.pattern().hasSelection()) {

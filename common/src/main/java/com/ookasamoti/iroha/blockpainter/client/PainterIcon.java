@@ -14,7 +14,7 @@ import org.joml.Matrix3x2fStack;
  * <ul>
  *   <li>on the left, the selected row's block at half size, with the rows above and below it smaller (Clustered:
  *   the first base, with the first cluster below)</li>
- *   <li>in Gradient, the side the gradient runs to first on top, the other darkened</li>
+ *   <li>in Gradient and Grow, the side the rows run to first on top, the other darkened</li>
  *   <li>the radius where the stack count would be</li>
  * </ul>
  */
@@ -43,7 +43,7 @@ public final class PainterIcon {
 			below = firstRow(items, row -> pattern != PainterPattern.CLUSTERED || options.isCluster(row), pattern == PainterPattern.CLUSTERED ? -1 : selected);
 		}
 
-		boolean gradient = pattern == PainterPattern.GRADIENT;
+		boolean gradient = pattern.hasDirection();
 		drawBlock(graphics, items, above, x + 1, y - 2, NEIGHBOUR_SCALE, gradient && !settings.gradientUp());
 		drawBlock(graphics, items, below, x + 1, y + 12, NEIGHBOUR_SCALE, gradient && settings.gradientUp());
 		drawBlock(graphics, items, selected, x, y + 4, SELECTED_SCALE, false);

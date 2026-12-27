@@ -161,7 +161,7 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 			value -> this.apply(this.options.withBandTenths(Math.max(PainterSettings.Options.MIN_BAND_TENTHS, value)))
 		);
 		bandWidth.setTooltip(Tooltip.create(BAND_WIDTH_TOOLTIP));
-		this.show(bandWidth, PainterPattern.GRADIENT);
+		this.show(bandWidth, PainterPattern.GRADIENT, PainterPattern.GROW);
 		EditBox distortion = this.numberBox(
 			left + WIDTH - 30, top + SETTINGS_Y + 20, 30, PainterSettings.Options.MAX_DISTORTION, this.options.distortion(), DISTORTION_LABEL,
 			value -> this.apply(this.options.withDistortion(value))
@@ -326,7 +326,7 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		PainterSettings.Options options = settings.options();
 		return switch (options.pattern()) {
 			case CLUSTERED -> !options.isBase(slotIndex) && !options.isCluster(slotIndex);
-			case GRADIENT, RANDOM -> false;
+			case GRADIENT, GROW, RANDOM -> false;
 		};
 	}
 
@@ -344,8 +344,11 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 			}
 		}
 
-		if (pattern == PainterPattern.GRADIENT) {
+		if (pattern == PainterPattern.GRADIENT || pattern == PainterPattern.GROW) {
 			graphics.text(this.font, BAND_WIDTH_LABEL, RIGHT_X, SETTINGS_Y + 5, LABEL_COLOR, false);
+		}
+
+		if (pattern == PainterPattern.GRADIENT) {
 			graphics.text(this.font, DISTORTION_LABEL, RIGHT_X, SETTINGS_Y + 25, LABEL_COLOR, false);
 		}
 
