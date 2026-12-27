@@ -17,7 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * to the tool instead of placing blocks or opening containers and pick block edits the palette. Attack is only taken
  * over for the Block Brush, whose left click restores instead of breaking; the Block Box breaks blocks as usual.
  * The Block Painter takes over use, attack and pick block alike (see BlockPainterClient), on the same sides as the
- * Block Brush: right click paints, left click undoes.
+ * Block Brush: right click paints, left click undoes. With anything else in hand, pick block switches to a Block Box
+ * in the inventory holding the block, when there is one (see BoxPick).
  */
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
@@ -73,6 +74,9 @@ public abstract class MinecraftMixin {
 			ci.cancel();
 		} else if (BlockPainterClient.isHoldingPainter(this.player)) {
 			BlockPainterClient.pick((Minecraft) (Object) this);
+			ci.cancel();
+		} else if (BlockBrushClient.pickFromBox((Minecraft) (Object) this)) {
+			// A Block Box in the inventory holds the block: switching to it comes before vanilla's pick block
 			ci.cancel();
 		}
 	}

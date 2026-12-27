@@ -6,6 +6,7 @@ import com.ookasamoti.iroha.colorpalette.network.GeneratePalettePayload;
 import com.ookasamoti.iroha.colorpalette.network.PaletteBlockUpdatePayload;
 import com.ookasamoti.iroha.colorpalette.network.SyncHighlightsPayload;
 import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
+import com.ookasamoti.iroha.blockbrush.item.BoxPick;
 import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
@@ -41,6 +42,10 @@ public final class IrohaPayloads {
 			BlockBrushPainter.pick(player, payload.pos())),
 		new Serverbound<>(BrushPalettePayloads.PickDisplay.TYPE, BrushPalettePayloads.PickDisplay.STREAM_CODEC, (player, payload) ->
 			BlockBrushPainter.pickDisplay(player, payload.entityId())),
+		new Serverbound<>(BrushPalettePayloads.PickFromBox.TYPE, BrushPalettePayloads.PickFromBox.STREAM_CODEC, (player, payload) ->
+			BoxPick.pick(player, payload.pos())),
+		new Serverbound<>(BrushPalettePayloads.PickDisplayFromBox.TYPE, BrushPalettePayloads.PickDisplayFromBox.STREAM_CODEC, (player, payload) ->
+			BoxPick.pickDisplay(player, payload.entityId())),
 		new Serverbound<>(PainterPayloads.Paint.TYPE, PainterPayloads.Paint.STREAM_CODEC, (player, payload) ->
 			BlockPainter.paint(player, payload.path(), payload.colors())),
 		new Serverbound<>(PainterPayloads.Pick.TYPE, PainterPayloads.Pick.STREAM_CODEC, (player, payload) ->
