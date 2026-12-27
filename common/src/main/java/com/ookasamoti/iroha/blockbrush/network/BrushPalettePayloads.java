@@ -76,4 +76,37 @@ public final class BrushPalettePayloads {
 			return TYPE;
 		}
 	}
+
+	/**
+	 * Pick block with another item in hand, when a Block Box in the inventory holds the looked at block: switches to
+	 * that box and selects the block (see BoxPick).
+	 */
+	public record PickFromBox(BlockPos pos) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<PickFromBox> TYPE = new CustomPacketPayload.Type<>(Iroha.id("box_pick"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, PickFromBox> STREAM_CODEC = StreamCodec.composite(
+			BlockPos.STREAM_CODEC, PickFromBox::pos,
+			PickFromBox::new
+		);
+
+		@Override
+		public CustomPacketPayload.Type<PickFromBox> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * {@link PickFromBox} on a block display, such as a color palette's.
+	 */
+	public record PickDisplayFromBox(int entityId) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<PickDisplayFromBox> TYPE = new CustomPacketPayload.Type<>(Iroha.id("box_pick_display"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, PickDisplayFromBox> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.VAR_INT, PickDisplayFromBox::entityId,
+			PickDisplayFromBox::new
+		);
+
+		@Override
+		public CustomPacketPayload.Type<PickDisplayFromBox> type() {
+			return TYPE;
+		}
+	}
 }

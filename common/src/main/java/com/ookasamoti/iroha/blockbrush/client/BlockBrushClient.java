@@ -4,11 +4,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.ookasamoti.iroha.Iroha;
 import com.ookasamoti.iroha.blockbrush.item.BlockBoxItem;
 import com.ookasamoti.iroha.blockbrush.item.BlockBrushItem;
+import com.ookasamoti.iroha.blockbrush.item.BoxPick;
 import com.ookasamoti.iroha.blockbrush.item.PaletteToolItem;
 import com.ookasamoti.iroha.blockbrush.network.BoxPlacePayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPaintPayload;
 import com.ookasamoti.iroha.blockbrush.network.BrushPalettePayloads;
 import com.ookasamoti.iroha.blockpainter.client.BlockPainterClient;
+import com.ookasamoti.iroha.mixin.BlockDisplayAccessor;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -100,6 +102,32 @@ public final class BlockBrushClient {
 			// A color palette's blocks are block displays, made pickable by BlockDisplayPickMixin
 			IrohaPayloads.sendToServer(new BrushPalettePayloads.PickDisplay(display.getId()));
 		}
+	}
+
+	/**
+	 * Pick block with anything else in hand: when a Block Box in the inventory holds the looked at block, asks the
+	 * server to switch to it and select the block, and returns true so vanilla's pick block is skipped. Returns false,
+	 * leaving pick block to vanilla, when no box holds it.
+	 */
+	public static boolean pickFromBox(final Minecraft minecraft) {
+		LocalPlayer player = minecraft.player;
+		if (player == null || minecraft.level == null) {
+			return false;
+		}
+
+		if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+			BlockPos pos = hit.getBlockPos();
+			if (BoxPick.find(player, minecraft.level, pos, minecraft.level.getBlockState(pos), true) != null) {
+				IrohaPayloads.sendToServer(new BrushPalettePayloads.PickFromBox(pos));
+				return true;
+			}
+		} else if (minecraft.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Display.BlockDisplay display
+			&& BoxPick.find(player, minecraft.level, display.blockPosition(), ((BlockDisplayAccessor) display).iroha$getBlockState(), false) != null) {
+			IrohaPayloads.sendToServer(new BrushPalettePayloads.PickDisplayFromBox(display.getId()));
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
