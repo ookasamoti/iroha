@@ -49,9 +49,24 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 	protected abstract ItemStack entryOf(ItemStack stack);
 
 	/**
-	 * Selects ghost slot {@code slot} (hotkey + click), if selecting means anything for it.
+	 * Selects ghost slot {@code slot} (hotkey + click, or pick block), if selecting means anything for it.
 	 */
 	protected abstract void select(int slot);
+
+	/**
+	 * How a selection may also set which way it runs: kept, up the list or down it (pick block dragged up or down;
+	 * see GhostEntryScreens#select). A menu button carries it as a multiple of the slot count.
+	 */
+	public static final int KEEP_WAY = 0;
+	public static final int WAY_UP = 1;
+	public static final int WAY_DOWN = 2;
+
+	/**
+	 * {@link #select(int)}, also setting the way it runs, for the menus where it has one.
+	 */
+	protected void select(final int slot, final int way) {
+		this.select(slot);
+	}
 
 	/**
 	 * Shift click on an inventory slot holding {@code stack}.
@@ -146,12 +161,15 @@ public abstract class GhostEntryMenu extends AbstractContainerMenu {
 	}
 
 	/**
-	 * Hotkey + click on a ghost slot, sent by the screen as a menu button (see GhostEntryScreens).
+	 * Hotkey + click or pick block on a ghost slot, sent by the screen as a menu button (see GhostEntryScreens): the
+	 * slot's index, plus the way the selection runs (see {@link #KEEP_WAY}) times the slot count.
 	 */
 	@Override
 	public boolean clickMenuButton(final Player player, final int buttonId) {
-		if (this.isGhostSlot(buttonId) && this.slots.get(buttonId).isActive() && this.slots.get(buttonId).hasItem()) {
-			this.select(this.slots.get(buttonId).getContainerSlot());
+		int index = buttonId % this.slots.size();
+		int way = buttonId / this.slots.size();
+		if (buttonId >= 0 && way <= WAY_DOWN && this.isGhostSlot(index) && this.slots.get(index).isActive() && this.slots.get(index).hasItem()) {
+			this.select(this.slots.get(index).getContainerSlot(), way);
 			return true;
 		}
 
