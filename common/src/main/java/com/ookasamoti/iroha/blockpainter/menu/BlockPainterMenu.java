@@ -105,10 +105,19 @@ public class BlockPainterMenu extends GhostEntryMenu {
 
 	@Override
 	protected void select(final int slot) {
+		this.select(slot, KEEP_WAY);
+	}
+
+	/**
+	 * Selects row {@code slot}. The gradient keeps its direction unless pick block was dragged up or down to set it
+	 * (or the wheel turns it).
+	 */
+	@Override
+	protected void select(final int slot, final int way) {
 		if (this.painter != null) {
-			// The gradient keeps its direction; only the wheel turns it
 			PainterSettings settings = PainterSettings.of(this.painter);
-			this.painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withSelectedSlot(slot, settings.gradientUp()));
+			boolean up = way == KEEP_WAY ? settings.gradientUp() : way == WAY_UP;
+			this.painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withSelectedSlot(slot, up));
 		}
 	}
 

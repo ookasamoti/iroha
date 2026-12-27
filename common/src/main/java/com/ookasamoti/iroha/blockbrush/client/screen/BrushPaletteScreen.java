@@ -5,6 +5,8 @@ import com.ookasamoti.iroha.blockbrush.item.BrushPalette;
 import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -41,6 +43,19 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 		graphics.fill(x, y + 17, x + 18, y + 18, SELECTION_COLOR);
 		graphics.fill(x, y + 1, x + 1, y + 17, SELECTION_COLOR);
 		graphics.fill(x + 17, y + 1, x + 18, y + 17, SELECTION_COLOR);
+	}
+
+	/**
+	 * Pick block on a slot selects it (see GhostEntryScreens#selectWithPick).
+	 */
+	@Override
+	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+		return GhostEntryScreens.selectWithPick(this.minecraft, this.menu, this.hoveredSlot, event) || super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean keyPressed(final KeyEvent event) {
+		return GhostEntryScreens.selectWithPick(this.minecraft, this.menu, this.hoveredSlot, event) || super.keyPressed(event);
 	}
 
 	/**
