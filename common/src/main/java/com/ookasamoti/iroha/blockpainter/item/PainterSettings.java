@@ -199,7 +199,11 @@ public record PainterSettings(Options options, ItemContainerContents blocks, int
 	) {
 		public static final int MIN_RADIUS = 1;
 		public static final int MAX_RADIUS = 64;
+		/**
+		 * The highest weight of a row, in percent: Random's goes higher, so that one row can far outweigh the rest.
+		 */
 		public static final int MAX_WEIGHT = 400;
+		public static final int MAX_RANDOM_WEIGHT = 9999;
 		/**
 		 * Automatic: Gradient works the weight out from the blocks' colors, Random gives every row the same share.
 		 */
@@ -219,7 +223,7 @@ public record PainterSettings(Options options, ItemContainerContents blocks, int
 		public static final Codec<Options> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.intRange(MIN_RADIUS, MAX_RADIUS).optionalFieldOf("radius", DEFAULT.radius).forGetter(Options::radius),
 			PainterPattern.CODEC.optionalFieldOf("pattern", DEFAULT.pattern).forGetter(Options::pattern),
-			Codec.intRange(0, MAX_WEIGHT).listOf().optionalFieldOf("row_percents").forGetter(options -> Optional.of(options.weights())),
+			Codec.intRange(0, MAX_RANDOM_WEIGHT).listOf().optionalFieldOf("row_percents").forGetter(options -> Optional.of(options.weights())),
 			// Painters saved before the rows were shared: one weight for each pattern's own rows
 			Codec.INT.listOf().optionalFieldOf("weights").forGetter(options -> Optional.empty()),
 			Codec.intRange(MIN_BAND_TENTHS, MAX_BAND_TENTHS).optionalFieldOf("band_tenths", DEFAULT.bandTenths).forGetter(Options::bandTenths),
@@ -303,7 +307,8 @@ public record PainterSettings(Options options, ItemContainerContents blocks, int
 		public Options sanitized() {
 			List<Integer> clampedWeights = new ArrayList<>(WEIGHTS);
 			for (int index = 0; index < WEIGHTS; index++) {
-				clampedWeights.add(index < this.weights.size() ? Mth.clamp(this.weights.get(index), 0, MAX_WEIGHT) : AUTO_WEIGHT);
+				int max = maxWeight(PainterPattern.byId(index / ROWS));
+				clampedWeights.add(index < this.weights.size() ? Mth.clamp(this.weights.get(index), 0, max) : AUTO_WEIGHT);
 			}
 
 			int min = Mth.clamp(this.clusterMin, 1, MAX_CLUSTER_SIZE);
@@ -312,6 +317,13 @@ public record PainterSettings(Options options, ItemContainerContents blocks, int
 				Mth.clamp(this.bandTenths, MIN_BAND_TENTHS, MAX_BAND_TENTHS), Mth.clamp(this.distortion, 0, MAX_DISTORTION), min, Mth.clamp(this.clusterMax, min, MAX_CLUSTER_SIZE),
 				Mth.clamp(this.clusterPercent, 0, 100), this.baseRows & ROW_MASK, this.clusterRows & ROW_MASK, this.whitelist, this.blend
 			);
+		}
+
+		/**
+		 * The highest weight a row may have in {@code pattern}, in percent.
+		 */
+		public static int maxWeight(final PainterPattern pattern) {
+			return pattern == PainterPattern.RANDOM ? MAX_RANDOM_WEIGHT : MAX_WEIGHT;
 		}
 
 		/**

@@ -69,13 +69,21 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	private static final Component BLACK_LIST = Component.translatable("iroha.block_painter.black_list");
 	private static final int LABEL_COLOR = 0xFFA0A0A0;
 	private static final int SELECTION_COLOR = 0xFFFFD84A;
-	private static final int WIDTH = 280;
+	private static final int WIDTH = 300;
 	private static final int HEIGHT = 256;
 	private static final int LEFT_WIDTH = 162;
 	private static final int RIGHT_X = BlockPainterMenu.ROW_X - 1;
 	private static final int RIGHT_WIDTH = WIDTH - RIGHT_X;
-	private static final int WEIGHT_X = RIGHT_X + 22;
-	private static final int CLUSTER_X = WEIGHT_X + 34;
+	/**
+	 * How far apart the column headers keep at least, from the end of one to the start of the next.
+	 */
+	private static final int HEADER_GAP = 10;
+	/**
+	 * Where the weight (or base) column and the cluster column start: past the header before them, which is as long
+	 * as the language makes it, and at least as far as the widgets in the column before them need.
+	 */
+	private int weightX = RIGHT_X + 22;
+	private int clusterX = RIGHT_X + 56;
 	private static final int HEADER_Y = 12;
 	private static final int TARGET_LIST_Y = 62;
 	/**
@@ -104,6 +112,8 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	protected void init() {
 		super.init();
 		this.patternWidgets.clear();
+		this.weightX = RIGHT_X + Math.max(22, this.font.width(BLOCK_LABEL) + HEADER_GAP);
+		this.clusterX = this.weightX + Math.max(34, this.font.width(BASE_LABEL) + HEADER_GAP);
 		int left = this.leftPos;
 		int top = this.topPos;
 
@@ -134,7 +144,7 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 					// Empty for automatic (0), which the hint says
 					int percent = this.options.weight(pattern, slot);
 					EditBox weight = this.numberBox(
-						left + WEIGHT_X, y, 30, PainterSettings.Options.MAX_WEIGHT,
+						left + this.weightX, y, 30, PainterSettings.Options.maxWeight(pattern),
 						percent == PainterSettings.Options.AUTO_WEIGHT ? "" : Integer.toString(percent), WEIGHT_LABEL,
 						value -> this.apply(this.options.withWeight(pattern, slot, value))
 					);
@@ -146,13 +156,13 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 			}
 
 			this.show(this.addRenderableWidget(Checkbox.builder(Component.empty(), this.font)
-				.pos(left + WEIGHT_X, y)
+				.pos(left + this.weightX, y)
 				.selected(this.options.isBase(slot))
 				.tooltip(Tooltip.create(BASE_LABEL))
 				.onValueChange((checkbox, base) -> this.apply(this.options.withBase(slot, base)))
 				.build()), PainterPattern.CLUSTERED);
 			this.show(this.addRenderableWidget(Checkbox.builder(Component.empty(), this.font)
-				.pos(left + CLUSTER_X, y)
+				.pos(left + this.clusterX, y)
 				.selected(this.options.isCluster(slot))
 				.tooltip(Tooltip.create(CLUSTER_LABEL))
 				.onValueChange((checkbox, cluster) -> this.apply(this.options.withCluster(slot, cluster)))
@@ -384,9 +394,9 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		graphics.text(this.font, BLOCK_LABEL, RIGHT_X, HEADER_Y, LABEL_COLOR, false);
 		PainterPattern pattern = this.options.pattern();
 		if (pattern.weighted()) {
-			graphics.text(this.font, WEIGHT_LABEL, WEIGHT_X, HEADER_Y, LABEL_COLOR, false);
+			graphics.text(this.font, WEIGHT_LABEL, this.weightX, HEADER_Y, LABEL_COLOR, false);
 			for (int row = 0; row < PainterSettings.ROWS; row++) {
-				graphics.text(this.font, PERCENT, WEIGHT_X + 33, BlockPainterMenu.ROW_Y - 1 + row * BlockPainterMenu.ROW_HEIGHT + 5, LABEL_COLOR, false);
+				graphics.text(this.font, PERCENT, this.weightX + 33, BlockPainterMenu.ROW_Y - 1 + row * BlockPainterMenu.ROW_HEIGHT + 5, LABEL_COLOR, false);
 			}
 		}
 
@@ -399,8 +409,8 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		}
 
 		if (pattern == PainterPattern.CLUSTERED) {
-			graphics.text(this.font, BASE_LABEL, WEIGHT_X, HEADER_Y, LABEL_COLOR, false);
-			graphics.text(this.font, CLUSTER_LABEL, CLUSTER_X, HEADER_Y, LABEL_COLOR, false);
+			graphics.text(this.font, BASE_LABEL, this.weightX, HEADER_Y, LABEL_COLOR, false);
+			graphics.text(this.font, CLUSTER_LABEL, this.clusterX, HEADER_Y, LABEL_COLOR, false);
 			graphics.text(this.font, CLUSTER_PERCENT_LABEL, RIGHT_X, SETTINGS_Y + 5, LABEL_COLOR, false);
 			graphics.text(this.font, CLUSTER_SIZE_LABEL, RIGHT_X, SETTINGS_Y + 20, LABEL_COLOR, false);
 			graphics.text(this.font, MIN_LABEL, RIGHT_X, SETTINGS_Y + 35, LABEL_COLOR, false);

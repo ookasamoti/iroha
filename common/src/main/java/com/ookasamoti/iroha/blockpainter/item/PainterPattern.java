@@ -46,6 +46,13 @@ public enum PainterPattern implements StringRepresentable {
 		this.weighted = weighted;
 	}
 
+	/**
+	 * The pattern with {@code id}, the first one for an unknown id.
+	 */
+	public static PainterPattern byId(final int id) {
+		return BY_ID.apply(id);
+	}
+
 	public int id() {
 		return this.id;
 	}
