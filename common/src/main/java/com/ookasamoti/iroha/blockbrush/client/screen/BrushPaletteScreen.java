@@ -6,6 +6,8 @@ import com.ookasamoti.iroha.blockbrush.menu.BrushPaletteMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,6 +48,19 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 	}
 
 	/**
+	 * Pick block on a slot selects it (see GhostEntryScreens#selectWithPick).
+	 */
+	@Override
+	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+		return GhostEntryScreens.selectWithPick(this.minecraft, this.menu, this.hoveredSlot(), event) || super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean keyPressed(final KeyEvent event) {
+		return GhostEntryScreens.selectWithPick(this.minecraft, this.menu, this.hoveredSlot(), event) || super.keyPressed(event);
+	}
+
+	/**
 	 * Hotkey + click on a ghost slot selects it; any other click moves entries (see GhostEntryMenu).
 	 */
 	@Override
@@ -53,5 +68,13 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 		if (!GhostEntryScreens.selectWithHotkey(this.minecraft, this.menu, slotWidget == null ? null : slotWidget.slot(), containerInput)) {
 			super.slotClicked(slotWidget, slotId, buttonNum, containerInput);
 		}
+	}
+
+	/**
+	 * The slot under the mouse, or null.
+	 */
+	private @Nullable Slot hoveredSlot() {
+		SlotWidget hovered = this.getHoveredSlot();
+		return hovered == null ? null : hovered.slot();
 	}
 }
