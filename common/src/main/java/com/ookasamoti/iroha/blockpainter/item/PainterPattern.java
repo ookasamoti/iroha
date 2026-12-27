@@ -9,22 +9,28 @@ import net.minecraft.util.ByIdMap;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * How the Block Painter spreads its blocks over the sphere it paints. Each pattern has a workspace of its own: a
- * range of the painter's block slots ({@link #firstSlot} to {@link #firstSlot} + {@link #rows}).
+ * How the Block Painter spreads the blocks of its rows over the sphere it paints. Every pattern uses the same rows
+ * (see {@link PainterSettings#ROWS}); the weighted ones keep a weight per row of their own.
  */
 public enum PainterPattern implements StringRepresentable {
 	/**
-	 * From the clicked block outwards, through the rows from the selected one on.
+	 * From the clicked block outwards, from the selected row through the list and back, each band as thick as its
+	 * weight; blocks of the rows already in the area are joined up.
 	 */
-	GRADIENT(0, "gradient", 0, 6),
+	GRADIENT(0, "gradient", true),
+	/**
+	 * The shape of the selected row's blocks and those before it already in the area grown, layer by layer, with the
+	 * rows after it in turn, each layer as thick as its weight; see {@link PainterGrow}.
+	 */
+	GROW(3, "grow", true),
 	/**
 	 * Each block drawn at random by weight.
 	 */
-	RANDOM(1, "random", 6, 8),
+	RANDOM(1, "random", true),
 	/**
-	 * A base block sprinkled with small clusters of another.
+	 * The base rows sprinkled with small clusters of the cluster rows.
 	 */
-	CLUSTERED(2, "clustered", 14, 2);
+	CLUSTERED(2, "clustered", false);
 
 	public static final Codec<PainterPattern> CODEC = StringRepresentable.fromEnum(PainterPattern::values);
 	private static final IntFunction<PainterPattern> BY_ID = ByIdMap.continuous(PainterPattern::id, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
@@ -32,40 +38,45 @@ public enum PainterPattern implements StringRepresentable {
 
 	private final int id;
 	private final String name;
-	private final int firstSlot;
-	private final int rows;
+	private final boolean weighted;
 
-	PainterPattern(final int id, final String name, final int firstSlot, final int rows) {
+	PainterPattern(final int id, final String name, final boolean weighted) {
 		this.id = id;
 		this.name = name;
-		this.firstSlot = firstSlot;
-		this.rows = rows;
+		this.weighted = weighted;
+	}
+
+	/**
+	 * The pattern with {@code id}, the first one for an unknown id.
+	 */
+	public static PainterPattern byId(final int id) {
+		return BY_ID.apply(id);
 	}
 
 	public int id() {
 		return this.id;
 	}
 
-	public int firstSlot() {
-		return this.firstSlot;
-	}
-
-	public int rows() {
-		return this.rows;
-	}
-
 	/**
-	 * Whether the painter's block slot {@code slot} belongs to this pattern's workspace.
+	 * Whether the rows have a weight in this pattern.
 	 */
-	public boolean owns(final int slot) {
-		return slot >= this.firstSlot && slot < this.firstSlot + this.rows;
+	public boolean weighted() {
+		return this.weighted;
 	}
 
 	/**
-	 * Whether hotkey + wheel moves a selection through the rows.
+	 * Whether a row is selected (and hotkey + wheel moves the selection): where Gradient starts.
 	 */
 	public boolean hasSelection() {
-		return this != CLUSTERED;
+		return this == GRADIENT || this == GROW || this == RANDOM;
+	}
+
+	/**
+	 * Whether the selection also has a way to run, the way it was last moved: the rows after it on that side are
+	 * painted, those on the other side not.
+	 */
+	public boolean hasDirection() {
+		return this == GRADIENT || this == GROW;
 	}
 
 	public PainterPattern next() {
