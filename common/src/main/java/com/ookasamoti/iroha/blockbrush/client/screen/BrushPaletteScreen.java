@@ -55,6 +55,20 @@ public class BrushPaletteScreen extends AbstractContainerScreen<BrushPaletteMenu
 	}
 
 	/**
+	 * Pick block on a slot selects it (see GhostEntryScreens#selectWithPick).
+	 */
+	@Override
+	public boolean mouseClicked(final double mouseX, final double mouseY, final int button) {
+		return GhostEntryScreens.selectWithPick(this.minecraft, this.menu, this.hoveredSlot, button) || super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	@Override
+	public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+		return GhostEntryScreens.selectWithPickKey(this.minecraft, this.menu, this.hoveredSlot, keyCode, scanCode)
+			|| super.keyPressed(keyCode, scanCode, modifiers);
+	}
+
+	/**
 	 * Hotkey + click on a ghost slot selects it; any other click moves entries (see GhostEntryMenu).
 	 */
 	@Override
