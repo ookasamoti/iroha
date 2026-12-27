@@ -251,8 +251,9 @@ public final class BlockPainter {
 	}
 
 	/**
-	 * Pick block: registers the looked at block in the first empty row, top to bottom. Like
-	 * the Block Brush it goes by material, so picking oak stairs registers oak planks.
+	 * Pick block: registers the looked at block in the first empty row, top to bottom, or where it is a row already
+	 * and the pattern has a selection, selects that row. Like the Block Brush it goes by material, so picking oak
+	 * stairs registers oak planks.
 	 */
 	public static void pick(final ServerPlayer player, final BlockPos pos) {
 		if (BlockBrushPainter.canReach(player, pos)) {
@@ -281,7 +282,14 @@ public final class BlockPainter {
 		int empty = -1;
 		for (int slot = 0; slot < PainterSettings.ROWS; slot++) {
 			if (ItemStack.isSameItem(items.get(slot), entry)) {
-				player.sendOverlayMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()));
+				if (settings.options().pattern().hasSelection()) {
+					// Already a row: selected instead, as the Block Brush does, keeping the way the gradient runs
+					painter.set(IrohaDataComponents.PAINTER_SETTINGS, settings.withSelectedSlot(slot, settings.gradientUp()));
+					player.sendOverlayMessage(entry.getHoverName());
+				} else {
+					player.sendOverlayMessage(Component.translatable("iroha.block_painter.already_registered", entry.getHoverName()));
+				}
+
 				return;
 			}
 
