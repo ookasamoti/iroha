@@ -4,6 +4,9 @@ import com.ookasamoti.iroha.blockbrush.item.BlockBrushPainter;
 import com.ookasamoti.iroha.blockpainter.menu.BlockPainterMenu;
 import com.ookasamoti.iroha.mixin.BlockDisplayAccessor;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,8 +57,9 @@ public final class BlockPainter {
 	private static final double PATH_REACH_SLACK = 16.0;
 
 	/**
-	 * Paints everything within the painter's radius of {@code path}, by its pattern: a single click is a path of one
-	 * block, a sphere; dragging with right click held traces a longer one, a tube along it. Gradient measures each
+	 * Paints everything within the painter's radius of {@code path} that is joined to it, block to block at a face, an
+	 * edge or a corner, by its pattern: a single click is a path of one block, a sphere; dragging with right click held
+	 * traces a longer one, a tube along it. Gradient measures each
 	 * block's distance to the path, so its bands follow it. Each block keeps its shape the way the Block Brush
 	 * paints it (stone stairs painted with oak planks become oak stairs); blocks that cannot be painted that way, air
 	 * and blocks of another shape among them, stay as they are. The whole path is one paint for undo.
@@ -97,21 +101,46 @@ public final class BlockPainter {
 		Map<Block, Boolean> included = new HashMap<>();
 		// The rest of the area's blocks, never painted: Grow still grows the shape of those of its rows
 		Map<BlockPos, Block> others = new HashMap<>();
-		PainterPath.distances(path, settings.options().radius()).forEach((pos, distance) -> {
-			if (level.isLoaded(pos)) {
-				BlockState state = level.getBlockState(pos);
-				if (state.isAir()) {
-					return;
-				}
+		// Only the blocks joined to the path within the radius, block to block, at a face, an edge or a corner: what
+		// is in the sphere but not joined to it stays as it is. Blocks that are no targets still join others
+		Long2DoubleOpenHashMap squared = PainterPath.squaredDistances(path, settings.options().radius());
+		LongOpenHashSet seen = new LongOpenHashSet();
+		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+		for (BlockPos pos : path) {
+			if (squared.containsKey(pos.asLong()) && seen.add(pos.asLong())) {
+				queue.add(pos);
+			}
+		}
 
-				if (included.computeIfAbsent(state.getBlock(), targets::includes) && level.mayInteract(player, pos)) {
-					distances.put(pos, distance);
-					states.put(pos, state);
-				} else {
-					others.put(pos, state.getBlock());
+		while (!queue.isEmpty()) {
+			BlockPos pos = queue.poll();
+			if (!level.isLoaded(pos)) {
+				continue;
+			}
+
+			BlockState state = level.getBlockState(pos);
+			if (state.isAir()) {
+				continue;
+			}
+
+			if (included.computeIfAbsent(state.getBlock(), targets::includes) && level.mayInteract(player, pos)) {
+				distances.put(pos, Math.sqrt(squared.get(pos.asLong())));
+				states.put(pos, state);
+			} else {
+				others.put(pos, state.getBlock());
+			}
+
+			for (int x = -1; x <= 1; x++) {
+				for (int y = -1; y <= 1; y++) {
+					for (int z = -1; z <= 1; z++) {
+						long next = BlockPos.offset(pos.asLong(), x, y, z);
+						if (squared.containsKey(next) && seen.add(next)) {
+							queue.add(BlockPos.of(next));
+						}
+					}
 				}
 			}
-		});
+		}
 
 		Set<BlockPos> hidden = new HashSet<>();
 		for (BlockPos pos : distances.keySet()) {

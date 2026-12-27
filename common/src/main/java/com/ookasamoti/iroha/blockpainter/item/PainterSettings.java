@@ -198,7 +198,7 @@ public record PainterSettings(Options options, ItemContainerContents blocks, int
 		int clusterPercent, int baseRows, int clusterRows, boolean whitelist, boolean blend
 	) {
 		public static final int MIN_RADIUS = 1;
-		public static final int MAX_RADIUS = 30;
+		public static final int MAX_RADIUS = 64;
 		public static final int MAX_WEIGHT = 400;
 		/**
 		 * Automatic: Gradient works the weight out from the blocks' colors, Random gives every row the same share.
