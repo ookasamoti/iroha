@@ -1,5 +1,6 @@
 package com.ookasamoti.iroha.blockpainter.client;
 
+import com.ookasamoti.iroha.menu.GhostEntryMenu;
 import com.ookasamoti.iroha.menu.GhostEntryScreens;
 import com.ookasamoti.iroha.blockpainter.item.PainterPattern;
 import com.ookasamoti.iroha.blockpainter.item.PainterSettings;
@@ -8,15 +9,14 @@ import com.ookasamoti.iroha.blockpainter.network.PainterPayloads;
 import com.ookasamoti.iroha.network.IrohaPayloads;
 import com.ookasamoti.iroha.registry.IrohaDataComponents;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
-import java.math.BigDecimal;
-import java.util.function.DoubleConsumer;
+import java.util.Set;
 import java.util.function.IntConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -31,11 +31,13 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The Block Painter's menu, laid out like the structure block's screen: widgets with gray labels on the darkened
- * game, no container background. Radius and pattern across the top; below them on the left the current pattern's
- * workspace (Block - Weight rows and the pattern's own settings), on the right the target list and the inventory.
+ * game, no container background. On the left radius, pattern, the target list and the inventory; on the right the
+ * rows, which every pattern shares, each with what the current pattern keeps for it (a weight in percent, empty for
+ * automatic, or whether it is a base or a cluster block), and below them the pattern's own settings.
  *
  * <p>Widget changes go to the painter in hand at once, on the client too, and the whole set of them is sent to the
  * server (see {@link PainterPayloads.Options}); the blocks are slots, which the menu syncs.
@@ -46,11 +48,18 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	private static final Component PATTERN_LABEL = Component.translatable("iroha.block_painter.pattern");
 	private static final Component BLOCK_LABEL = Component.translatable("iroha.block_painter.block");
 	private static final Component WEIGHT_LABEL = Component.translatable("iroha.block_painter.weight");
-	private static final Component NOISE_LABEL = Component.translatable("iroha.block_painter.noise");
+	private static final Component WEIGHT_TOOLTIP = Component.translatable("iroha.block_painter.weight.tooltip");
+	private static final Component AUTO_HINT = Component.translatable("iroha.block_painter.weight.auto");
+	private static final Component PERCENT = Component.literal("%");
+	private static final Component BAND_WIDTH_LABEL = Component.translatable("iroha.block_painter.band_width");
+	private static final Component BAND_WIDTH_TOOLTIP = Component.translatable("iroha.block_painter.band_width.tooltip");
+	private static final Component DISTORTION_LABEL = Component.translatable("iroha.block_painter.distortion");
+	private static final Component DISTORTION_TOOLTIP = Component.translatable("iroha.block_painter.distortion.tooltip");
 	private static final Component BLEND_LABEL = Component.translatable("iroha.block_painter.blend");
 	private static final Component BLEND_TOOLTIP = Component.translatable("iroha.block_painter.blend.tooltip");
 	private static final Component BASE_LABEL = Component.translatable("iroha.block_painter.base");
 	private static final Component CLUSTER_LABEL = Component.translatable("iroha.block_painter.cluster");
+	private static final Component CLUSTER_PERCENT_LABEL = Component.translatable("iroha.block_painter.cluster_percent");
 	private static final Component CLUSTER_SIZE_LABEL = Component.translatable("iroha.block_painter.cluster_size");
 	private static final Component MIN_LABEL = Component.translatable("iroha.block_painter.min");
 	private static final Component MAX_LABEL = Component.translatable("iroha.block_painter.max");
@@ -59,25 +68,44 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	private static final Component BLACK_LIST = Component.translatable("iroha.block_painter.black_list");
 	private static final int LABEL_COLOR = 0xFFA0A0A0;
 	private static final int SELECTION_COLOR = 0xFFFFD84A;
-	private static final int WIDTH = 280;
-	private static final int HEIGHT = 236;
-	private static final int LEFT_WIDTH = 106;
-	private static final int RIGHT_X = BlockPainterMenu.TARGET_X - 1;
-	private static final int WEIGHT_X = 30;
-	private static final int COLUMN_Y = 62;
+	private static final int WIDTH = 300;
+	private static final int HEIGHT = 256;
+	private static final int LEFT_WIDTH = 162;
+	private static final int RIGHT_X = BlockPainterMenu.ROW_X - 1;
+	private static final int RIGHT_WIDTH = WIDTH - RIGHT_X;
+	/**
+	 * How far apart the column headers keep at least, from the end of one to the start of the next.
+	 */
+	private static final int HEADER_GAP = 10;
+	/**
+	 * Where the weight (or base) column and the cluster column start: past the header before them, which is as long
+	 * as the language makes it, and at least as far as the widgets in the column before them need.
+	 */
+	private int weightX = RIGHT_X + 22;
+	private int clusterX = RIGHT_X + 56;
+	private static final int HEADER_Y = 12;
+	private static final int TARGET_LIST_Y = 62;
+	/**
+	 * Where the current pattern's own settings start, below the rows.
+	 */
+	private static final int SETTINGS_Y = BlockPainterMenu.ROW_Y - 1 + PainterSettings.ROWS * BlockPainterMenu.ROW_HEIGHT + 3;
 
 	private PainterSettings.Options options;
+
 	/**
-	 * The widgets shown only with each pattern.
+	 * A widget shown only with some patterns.
 	 */
-	private final Map<PainterPattern, List<AbstractWidget>> patternWidgets = new EnumMap<>(PainterPattern.class);
+	private record PatternWidget(AbstractWidget widget, Set<PainterPattern> patterns) {
+	}
+
+	private final List<PatternWidget> patternWidgets = new ArrayList<>();
 
 	public BlockPainterScreen(final BlockPainterMenu menu, final Inventory inventory, final Component title) {
 		super(menu, inventory, title);
 		this.imageWidth = WIDTH;
 		this.imageHeight = HEIGHT;
 		this.options = menu.settings().options();
-		this.inventoryLabelX = RIGHT_X;
+		this.inventoryLabelX = 0;
 		this.inventoryLabelY = BlockPainterMenu.INVENTORY_Y - 11;
 	}
 
@@ -85,79 +113,118 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	protected void init() {
 		super.init();
 		this.patternWidgets.clear();
+		this.weightX = RIGHT_X + Math.max(22, this.font.width(BLOCK_LABEL) + HEADER_GAP);
+		this.clusterX = this.weightX + Math.max(34, this.font.width(BASE_LABEL) + HEADER_GAP);
 		int left = this.leftPos;
 		int top = this.topPos;
 
 		this.addRenderableWidget(new IntSlider(
-			left, top + 12, WIDTH, RADIUS_LABEL, PainterSettings.Options.MIN_RADIUS, PainterSettings.Options.MAX_RADIUS,
+			left, top + 12, LEFT_WIDTH, RADIUS_LABEL, PainterSettings.Options.MIN_RADIUS, PainterSettings.Options.MAX_RADIUS,
 			this.options.radius(), value -> this.apply(this.options.withRadius(value))
 		));
 		this.addRenderableWidget(
 			CycleButton.<PainterPattern>builder(pattern -> Component.translatable(pattern.translationKey()))
 				.withInitialValue(this.options.pattern())
 				.withValues(PainterPattern.values())
-				.create(left, top + 36, WIDTH, 20, PATTERN_LABEL, (button, pattern) -> {
+				.create(left, top + 36, LEFT_WIDTH, 20, PATTERN_LABEL, (button, pattern) -> {
 					this.apply(this.options.withPattern(pattern));
 					this.showPatternWidgets();
 				})
 		);
-
-		for (PainterPattern pattern : PainterPattern.values()) {
-			List<AbstractWidget> widgets = new ArrayList<>();
-			for (int row = 0; row < pattern.rows(); row++) {
-				int slot = pattern.firstSlot() + row;
-				widgets.add(this.numberBox(
-					left + WEIGHT_X, top + BlockPainterMenu.ROW_Y - 1 + row * BlockPainterMenu.ROW_HEIGHT, 40, PainterSettings.Options.MAX_WEIGHT,
-					this.options.weight(slot), WEIGHT_LABEL, value -> this.apply(this.options.withWeight(slot, value))
-				));
-			}
-
-			this.patternWidgets.put(pattern, widgets);
-		}
-
-		int belowGradient = top + BlockPainterMenu.ROW_Y - 1 + PainterPattern.GRADIENT.rows() * BlockPainterMenu.ROW_HEIGHT;
-		this.patternWidgets.get(PainterPattern.GRADIENT).add(this.decimalBox(
-			left + WEIGHT_X, belowGradient + 1, 40, PainterSettings.Options.MAX_NOISE, this.options.noise(), NOISE_LABEL,
-			value -> this.apply(this.options.withNoise(value))
-		));
-		this.patternWidgets.get(PainterPattern.GRADIENT).add(this.addRenderableWidget(
-			CycleButton.onOffBuilder(this.options.blend())
-				.withTooltip(value -> Tooltip.create(BLEND_TOOLTIP))
-				.create(left, belowGradient + 24, LEFT_WIDTH, 20, BLEND_LABEL, (button, blend) -> this.apply(this.options.withBlend(blend)))
-		));
-
-		int clusterSizeY = this.clusterSizeY() + 12;
-		this.patternWidgets.get(PainterPattern.CLUSTERED).add(this.numberBox(
-			left + WEIGHT_X, top + clusterSizeY, 26, PainterSettings.Options.MAX_CLUSTER_SIZE, this.options.clusterMin(), MIN_LABEL,
-			value -> this.apply(this.options.withClusterSize(Math.max(1, value), this.options.clusterMax()))
-		));
-		this.patternWidgets.get(PainterPattern.CLUSTERED).add(this.numberBox(
-			left + WEIGHT_X + 54, top + clusterSizeY, 26, PainterSettings.Options.MAX_CLUSTER_SIZE, this.options.clusterMax(), MAX_LABEL,
-			value -> this.apply(this.options.withClusterSize(this.options.clusterMin(), Math.max(1, value)))
-		));
-
 		this.addRenderableWidget(
 			CycleButton.booleanBuilder(WHITE_LIST, BLACK_LIST)
 				.withInitialValue(this.options.whitelist())
 				.displayOnlyValue()
-				.create(left + RIGHT_X, top + COLUMN_Y + 10, PainterSettings.TARGETS * 18, 20, TARGET_LIST_LABEL, (button, whitelist) ->
+				.create(left, top + TARGET_LIST_Y + 10, LEFT_WIDTH, 20, TARGET_LIST_LABEL, (button, whitelist) ->
 					this.apply(this.options.withWhitelist(whitelist)))
 		);
+
+		for (int row = 0; row < PainterSettings.ROWS; row++) {
+			int slot = row;
+			int y = top + BlockPainterMenu.ROW_Y - 1 + row * BlockPainterMenu.ROW_HEIGHT;
+			for (PainterPattern pattern : PainterPattern.values()) {
+				if (pattern.weighted()) {
+					// Empty for automatic (0), which the hint says
+					int percent = this.options.weight(pattern, slot);
+					EditBox weight = this.numberBox(
+						left + this.weightX, y, 30, PainterSettings.Options.maxWeight(pattern),
+						percent == PainterSettings.Options.AUTO_WEIGHT ? "" : Integer.toString(percent), WEIGHT_LABEL,
+						value -> this.apply(this.options.withWeight(pattern, slot, value))
+					);
+
+					weight.setHint(AUTO_HINT);
+					weight.setTooltip(Tooltip.create(WEIGHT_TOOLTIP));
+					this.show(weight, pattern);
+				}
+			}
+
+			this.show(this.addRenderableWidget(Checkbox.builder(Component.empty(), this.font)
+				.pos(left + this.weightX, y)
+				.selected(this.options.isBase(slot))
+				.tooltip(Tooltip.create(BASE_LABEL))
+				.onValueChange((checkbox, base) -> this.apply(this.options.withBase(slot, base)))
+				.build()), PainterPattern.CLUSTERED);
+			this.show(this.addRenderableWidget(Checkbox.builder(Component.empty(), this.font)
+				.pos(left + this.clusterX, y)
+				.selected(this.options.isCluster(slot))
+				.tooltip(Tooltip.create(CLUSTER_LABEL))
+				.onValueChange((checkbox, cluster) -> this.apply(this.options.withCluster(slot, cluster)))
+				.build()), PainterPattern.CLUSTERED);
+		}
+
+		EditBox bandWidth = this.tenthsBox(
+			left + WIDTH - 30, top + SETTINGS_Y, 30, PainterSettings.Options.MAX_BAND_TENTHS, this.options.bandTenths(), BAND_WIDTH_LABEL,
+			value -> this.apply(this.options.withBandTenths(Math.max(PainterSettings.Options.MIN_BAND_TENTHS, value)))
+		);
+		bandWidth.setTooltip(Tooltip.create(BAND_WIDTH_TOOLTIP));
+		this.show(bandWidth, PainterPattern.GRADIENT, PainterPattern.GROW);
+		EditBox distortion = this.numberBox(
+			left + WIDTH - 30, top + SETTINGS_Y + 20, 30, PainterSettings.Options.MAX_DISTORTION, this.options.distortion(), DISTORTION_LABEL,
+			value -> this.apply(this.options.withDistortion(value))
+		);
+		distortion.setTooltip(Tooltip.create(DISTORTION_TOOLTIP));
+		this.show(distortion, PainterPattern.GRADIENT);
+		this.show(this.addRenderableWidget(
+			CycleButton.onOffBuilder(this.options.blend())
+				.withTooltip(value -> Tooltip.create(BLEND_TOOLTIP))
+				.create(left + RIGHT_X, top + SETTINGS_Y + 40, RIGHT_WIDTH, 20, BLEND_LABEL, (button, blend) -> this.apply(this.options.withBlend(blend)))
+		), PainterPattern.GRADIENT);
+
+		this.show(this.numberBox(
+			left + WIDTH - 30, top + SETTINGS_Y, 30, 100, this.options.clusterPercent(), CLUSTER_PERCENT_LABEL,
+			value -> this.apply(this.options.withClusterPercent(value))
+		), PainterPattern.CLUSTERED);
+		int clusterSizeY = top + SETTINGS_Y + 30;
+		this.show(this.numberBox(
+			left + RIGHT_X + 24, clusterSizeY, 26, PainterSettings.Options.MAX_CLUSTER_SIZE, this.options.clusterMin(), MIN_LABEL,
+			value -> this.apply(this.options.withClusterSize(Math.max(1, value), this.options.clusterMax()))
+		), PainterPattern.CLUSTERED);
+		this.show(this.numberBox(
+			left + WIDTH - 26, clusterSizeY, 26, PainterSettings.Options.MAX_CLUSTER_SIZE, this.options.clusterMax(), MAX_LABEL,
+			value -> this.apply(this.options.withClusterSize(this.options.clusterMin(), Math.max(1, value)))
+		), PainterPattern.CLUSTERED);
 
 		this.showPatternWidgets();
 	}
 
-	private int clusterSizeY() {
-		return BlockPainterMenu.ROW_Y - 1 + PainterPattern.CLUSTERED.rows() * BlockPainterMenu.ROW_HEIGHT + 4;
+	private void show(final AbstractWidget widget, final PainterPattern... patterns) {
+		this.patternWidgets.add(new PatternWidget(widget, EnumSet.of(patterns[0], patterns)));
 	}
 
 	/**
 	 * A box for a whole number from 0 to {@code max}: anything else typed is dropped or capped.
 	 */
 	private EditBox numberBox(final int x, final int y, final int width, final int max, final int initial, final Component name, final IntConsumer onChange) {
+		return this.numberBox(x, y, width, max, Integer.toString(initial), name, onChange);
+	}
+
+	/**
+	 * A box for a whole number from 0 to {@code max} showing {@code initial} (empty counts as 0).
+	 */
+	private EditBox numberBox(final int x, final int y, final int width, final int max, final String initial, final Component name, final IntConsumer onChange) {
 		EditBox box = new EditBox(this.font, x, y, width, 18, name);
 		box.setMaxLength(Integer.toString(max).length());
-		box.setValue(Integer.toString(initial));
+		box.setValue(initial);
 		box.setResponder(text -> {
 			String digits = text.replaceAll("[^0-9]", "");
 			if (!digits.equals(text)) {
@@ -177,45 +244,43 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	}
 
 	/**
-	 * A box for a number from 0 to {@code max} with a fraction ("0.7"): other characters and a second point are
-	 * dropped, anything above {@code max} is capped. An empty box or a lone point counts as 0.
+	 * A box for a number from 0 to {@code max} tenths with at most one digit after the point, showing
+	 * {@code initial} tenths (empty counts as 0); {@code onChange} gets the tenths.
 	 */
-	private EditBox decimalBox(final int x, final int y, final int width, final double max, final double initial, final Component name, final DoubleConsumer onChange) {
+	private EditBox tenthsBox(final int x, final int y, final int width, final int max, final int initial, final Component name, final IntConsumer onChange) {
 		EditBox box = new EditBox(this.font, x, y, width, 18, name);
-		box.setMaxLength(5);
-		box.setValue(formatDecimal(initial));
+		String largest = tenthsText(max);
+		box.setMaxLength(largest.length() + (largest.contains(".") ? 0 : 2));
+		box.setValue(tenthsText(initial));
 		box.setResponder(text -> {
-			String cleaned = text.replaceAll("[^0-9.]", "");
-			int point = cleaned.indexOf('.');
-			if (point >= 0) {
-				cleaned = cleaned.substring(0, point + 1) + cleaned.substring(point + 1).replace(".", "");
-			}
-
-			if (!cleaned.equals(text)) {
-				box.setValue(cleaned);
+			if (!text.matches("[0-9]*(\\.[0-9]?)?")) {
+				box.setValue(text.replaceAll("[^0-9.]", "").replaceFirst("^([0-9]*\\.?[0-9]?).*$", "$1"));
 				return;
 			}
 
-			double value = cleaned.isEmpty() || cleaned.equals(".") ? 0.0 : Double.parseDouble(cleaned);
+			int point = text.indexOf('.');
+			String whole = point < 0 ? text : text.substring(0, point);
+			String tenth = point < 0 ? "" : text.substring(point + 1);
+			long value = (whole.isEmpty() ? 0L : Long.parseLong(whole)) * 10L + (tenth.isEmpty() ? 0 : tenth.charAt(0) - '0');
 			if (value > max) {
-				box.setValue(formatDecimal(max));
+				box.setValue(largest);
 				return;
 			}
 
-			onChange.accept(value);
+			onChange.accept((int) value);
 		});
 		return this.addRenderableWidget(box);
 	}
 
 	/**
-	 * "0.7", "2": no trailing zeros, no exponent.
+	 * {@code tenths} as a number of blocks: 2 for 20, 0.5 for 5.
 	 */
-	private static String formatDecimal(final double value) {
-		return new BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
+	private static String tenthsText(final int tenths) {
+		return tenths % 10 == 0 ? Integer.toString(tenths / 10) : tenths / 10 + "." + tenths % 10;
 	}
 
 	private void showPatternWidgets() {
-		this.patternWidgets.forEach((pattern, widgets) -> widgets.forEach(widget -> widget.visible = pattern == this.options.pattern()));
+		this.patternWidgets.forEach(shown -> shown.widget().visible = shown.patterns().contains(this.options.pattern()));
 	}
 
 	/**
@@ -237,7 +302,8 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 			}
 		}
 
-		return super.keyPressed(keyCode, scanCode, modifiers);
+		return GhostEntryScreens.selectWithPickKey(this.minecraft, this.menu, this.hoveredSlot, keyCode, scanCode)
+			|| super.keyPressed(keyCode, scanCode, modifiers);
 	}
 
 	/**
@@ -247,6 +313,46 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 	public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float a) {
 		super.render(graphics, mouseX, mouseY, a);
 		this.renderTooltip(graphics, mouseX, mouseY);
+	}
+
+	/**
+	 * How far, in GUI pixels, pick block must be dragged up or down from where it was pressed to also set the way
+	 * the gradient runs: half a slot.
+	 */
+	private static final double PICK_DRAG = 9.0;
+	/**
+	 * The slot pick block was pressed on, and where, until it is let go; null otherwise.
+	 */
+	private @Nullable Slot pickSlot;
+	private double pickY;
+
+	/**
+	 * Pick block on a slot selects it once let go: dragged down half a slot or more, the gradient runs down the list
+	 * from it (the rows above darkened), dragged up, up the list; otherwise it keeps its way.
+	 */
+	@Override
+	public boolean mouseClicked(final double mouseX, final double mouseY, final int button) {
+		if (this.minecraft.options.keyPickItem.matchesMouse(button) && this.hoveredSlot != null && this.menu.isGhostSlot(this.hoveredSlot.index)
+			&& this.menu.getCarried().isEmpty()) {
+			this.pickSlot = this.hoveredSlot;
+			this.pickY = mouseY;
+			return true;
+		}
+
+		return super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	@Override
+	public boolean mouseReleased(final double mouseX, final double mouseY, final int button) {
+		if (this.pickSlot != null && this.minecraft.options.keyPickItem.matchesMouse(button)) {
+			double moved = mouseY - this.pickY;
+			int way = moved >= PICK_DRAG ? GhostEntryMenu.WAY_DOWN : moved <= -PICK_DRAG ? GhostEntryMenu.WAY_UP : GhostEntryMenu.KEEP_WAY;
+			GhostEntryScreens.select(this.minecraft, this.menu, this.pickSlot, way);
+			this.pickSlot = null;
+			return true;
+		}
+
+		return super.mouseReleased(mouseX, mouseY, button);
 	}
 
 	@Override
@@ -267,8 +373,9 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 
 	@Override
 	protected void renderSlot(final GuiGraphics graphics, final Slot slot) {
-		// Rows the gradient does not reach are drawn dark, as on the icon
-		GuiItemTint.color = this.isUnusedGradientRow(slot.index) ? GuiItemTint.DARK : GuiItemTint.NONE;
+		// Rows the pattern does not use, or in Gradient and Grow those behind the selection, are drawn dark, as on the
+		// icon
+		GuiItemTint.color = this.isUnusedRow(slot.index) ? GuiItemTint.DARK : GuiItemTint.NONE;
 		try {
 			super.renderSlot(graphics, slot);
 		} finally {
@@ -276,36 +383,50 @@ public class BlockPainterScreen extends AbstractContainerScreen<BlockPainterMenu
 		}
 	}
 
-	private boolean isUnusedGradientRow(final int slotIndex) {
+	private boolean isUnusedRow(final int slotIndex) {
 		PainterSettings settings = this.menu.settings();
-		if (settings.options().pattern() != PainterPattern.GRADIENT || !PainterPattern.GRADIENT.owns(slotIndex)) {
+		if (slotIndex >= PainterSettings.ROWS) {
 			return false;
 		}
 
-		int selected = settings.selectedSlot();
-		return settings.gradientUp() ? slotIndex > selected : slotIndex < selected;
+		PainterSettings.Options options = settings.options();
+		return switch (options.pattern()) {
+			case CLUSTERED -> !options.isBase(slotIndex) && !options.isCluster(slotIndex);
+			// The rows on the other side of the selection from the way it runs, as the icon darkens them
+			case GRADIENT, GROW -> settings.gradientUp() ? slotIndex > settings.selectedSlot() : slotIndex < settings.selectedSlot();
+			case RANDOM -> false;
+		};
 	}
 
 	@Override
 	protected void renderLabels(final GuiGraphics graphics, final int xm, final int ym) {
 		graphics.drawCenteredString(this.font, this.title, WIDTH / 2, 0, -1);
-		graphics.drawString(this.font, BLOCK_LABEL, 0, COLUMN_Y, LABEL_COLOR, false);
-		graphics.drawString(this.font, WEIGHT_LABEL, WEIGHT_X, COLUMN_Y, LABEL_COLOR, false);
-		graphics.drawString(this.font, TARGET_LIST_LABEL, RIGHT_X, COLUMN_Y, LABEL_COLOR, false);
+		graphics.drawString(this.font, TARGET_LIST_LABEL, 0, TARGET_LIST_Y, LABEL_COLOR, false);
 		graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, LABEL_COLOR, false);
-		if (this.options.pattern() == PainterPattern.GRADIENT) {
-			int noiseY = BlockPainterMenu.ROW_Y + PainterPattern.GRADIENT.rows() * BlockPainterMenu.ROW_HEIGHT + 4;
-			graphics.drawString(this.font, NOISE_LABEL, 0, noiseY, LABEL_COLOR, false);
+		graphics.drawString(this.font, BLOCK_LABEL, RIGHT_X, HEADER_Y, LABEL_COLOR, false);
+		PainterPattern pattern = this.options.pattern();
+		if (pattern.weighted()) {
+			graphics.drawString(this.font, WEIGHT_LABEL, this.weightX, HEADER_Y, LABEL_COLOR, false);
+			for (int row = 0; row < PainterSettings.ROWS; row++) {
+				graphics.drawString(this.font, PERCENT, this.weightX + 33, BlockPainterMenu.ROW_Y - 1 + row * BlockPainterMenu.ROW_HEIGHT + 5, LABEL_COLOR, false);
+			}
 		}
 
-		if (this.options.pattern() == PainterPattern.CLUSTERED) {
-			int rowTextY = BlockPainterMenu.ROW_Y + 4;
-			graphics.drawString(this.font, BASE_LABEL, WEIGHT_X + 44, rowTextY, LABEL_COLOR, false);
-			graphics.drawString(this.font, CLUSTER_LABEL, WEIGHT_X + 44, rowTextY + BlockPainterMenu.ROW_HEIGHT, LABEL_COLOR, false);
-			int clusterSizeY = this.clusterSizeY();
-			graphics.drawString(this.font, CLUSTER_SIZE_LABEL, 0, clusterSizeY, LABEL_COLOR, false);
-			graphics.drawString(this.font, MIN_LABEL, 0, clusterSizeY + 17, LABEL_COLOR, false);
-			graphics.drawString(this.font, MAX_LABEL, WEIGHT_X + 30, clusterSizeY + 17, LABEL_COLOR, false);
+		if (pattern == PainterPattern.GRADIENT || pattern == PainterPattern.GROW) {
+			graphics.drawString(this.font, BAND_WIDTH_LABEL, RIGHT_X, SETTINGS_Y + 5, LABEL_COLOR, false);
+		}
+
+		if (pattern == PainterPattern.GRADIENT) {
+			graphics.drawString(this.font, DISTORTION_LABEL, RIGHT_X, SETTINGS_Y + 25, LABEL_COLOR, false);
+		}
+
+		if (pattern == PainterPattern.CLUSTERED) {
+			graphics.drawString(this.font, BASE_LABEL, this.weightX, HEADER_Y, LABEL_COLOR, false);
+			graphics.drawString(this.font, CLUSTER_LABEL, this.clusterX, HEADER_Y, LABEL_COLOR, false);
+			graphics.drawString(this.font, CLUSTER_PERCENT_LABEL, RIGHT_X, SETTINGS_Y + 5, LABEL_COLOR, false);
+			graphics.drawString(this.font, CLUSTER_SIZE_LABEL, RIGHT_X, SETTINGS_Y + 20, LABEL_COLOR, false);
+			graphics.drawString(this.font, MIN_LABEL, RIGHT_X, SETTINGS_Y + 35, LABEL_COLOR, false);
+			graphics.drawString(this.font, MAX_LABEL, WIDTH - 26 - 4 - this.font.width(MAX_LABEL), SETTINGS_Y + 35, LABEL_COLOR, false);
 		}
 	}
 
